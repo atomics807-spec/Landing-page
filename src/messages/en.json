@@ -115,6 +115,9 @@
     "products": "Products",
     "gallery": "Gallery",
     "propertiesDescription": "View our available properties",
+    "sourcingDescription": "Recruitment, staffing and manpower outsourcing for projects across Africa.",
+    "blogDescription": "Insights and practical guides on property, construction, procurement and investment in Africa.",
+    "contactDescription": "Speak to a consultant, request a proposal or ask a project question.",
     "productsDescription": "View our available products"
   },
   "hero": {
@@ -173,6 +176,11 @@
   "services": {
     "title": "Our Services",
     "subtitle": "Comprehensive Solutions for Your Business Needs",
+        "summary": "Paraysco Consulting is a multidisciplinary consulting firm based in Limbe, Cameroon, serving clients across Africa. Real estate, engineering, construction, procurement, investment advisory, and business consultancy sit in one team, so a project can move from feasibility to handover without switching firms.",
+    "faqTitle": "Consulting Services: Frequently Asked Questions",
+    "faqSubtitle": "Direct answers about scope, coverage, fees, and how an engagement starts.",
+    "relatedTitle": "Related services and resources",
+    "relatedIntro": "Explore the practices and pages most often requested alongside these consulting services.",
     "realEstate": {
       "title": "Real Estate & Property Management",
       "description": "Property sourcing, leasing, facility management, and investment property advisory services.",

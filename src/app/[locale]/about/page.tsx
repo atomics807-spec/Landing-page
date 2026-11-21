@@ -1,6 +1,12 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { absoluteUrl, buildHreflang } from '@/lib/seo';
+import { buildMetadata } from '@/lib/seo';
+import {
+  breadcrumbNode,
+  graph,
+  webPageNode,
+} from '@/lib/structured-data';
+import { Breadcrumbs, JsonLd, RelatedLinks } from '@/components/seo';
 import AboutClientPage from './client-page';
 import { CTASection } from '@/components/home/cta-section';
 import type { Locale } from '@/i18n';
@@ -9,81 +15,97 @@ interface AboutPageProps {
   params: Promise<{ locale: string }>;
 }
 
+const howToSteps = {
+  en: [
+    ['Initial consultation', 'Submit an inquiry through the contact form or email info@parayscoconsulting.com and describe the project requirement.'],
+    ['Discovery meeting', 'Meet the team to review objectives, constraints, budget and timeline.'],
+    ['Written proposal', 'Receive a proposal with scope, deliverables, schedule and fees.'],
+    ['Contract and kickoff', 'Approve the proposal and start work with a named project lead.'],
+    ['Delivery and handover', 'Track progress through regular reports, quality checks and a formal handover.'],
+  ],
+  fr: [
+    ['Consultation initiale', "Envoyez une demande via le formulaire de contact ou à info@parayscoconsulting.com en décrivant le besoin du projet."],
+    ['Réunion de cadrage', "Rencontrez l'équipe pour examiner les objectifs, les contraintes, le budget et le calendrier."],
+    ['Proposition écrite', 'Recevez une proposition précisant le périmètre, les livrables, le calendrier et les honoraires.'],
+    ['Contrat et lancement', 'Validez la proposition et démarrez avec un chef de projet identifié.'],
+    ['Livraison et réception', "Suivez l'avancement grâce à des rapports réguliers, des contrôles qualité et une réception formelle."],
+  ],
+} as const;
+
 export async function generateMetadata({ params }: AboutPageProps): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'meta.about' });
 
-  return {
+  return buildMetadata({
     title: t('title'),
     description: t('description'),
-    alternates: {
-      canonical: absoluteUrl(`/${locale}/about`),
-      ...buildHreflang(locale, '/about'),
-    },
-  };
+    path: '/about',
+    locale,
+  });
 }
-
-const howToSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'HowTo',
-  name: 'How to Work with Paraysco Consulting',
-  description: 'A step-by-step guide on how to engage with Paraysco Consulting for your professional consulting needs in real estate, engineering, construction, and business consultancy.',
-  totalTime: 'P1D',
-  estimatedCost: {
-    '@type': 'MonetaryAmount',
-    currency: 'USD',
-    value: '100',
-  },
-  supply: [
-    { '@type': 'HowToSupply', name: 'Project requirements documentation' },
-    { '@type': 'HowToSupply', name: 'Budget information' },
-    { '@type': 'HowToSupply', name: 'Timeline expectations' },
-  ],
-  tool: [
-    { '@type': 'HowToTool', name: 'Contact form on website' },
-    { '@type': 'HowToTool', name: 'Email: parayscoconsulting@gmail.com' },
-    { '@type': 'HowToTool', name: 'Phone: +237 676 914 581' },
-  ],
-  step: [
-    {
-      '@type': 'HowToStep',
-      name: 'Initial Consultation',
-      text: 'Submit an inquiry through our contact form or email us directly. Describe your project needsand requirements.',
-    },
-    {
-      '@type': 'HowToStep',
-      name: 'Discovery Meeting',
-      text: 'Schedule a discovery call or meeting with our team to discuss your project in detailand understand your goals.',
-    },
-    {
-      '@type': 'HowToStep',
-      name: 'Proposal Development',
-      text: 'Our team will prepare a customized proposal outlining our approach, timeline, and investment requirements.',
-    },
-    {
-      '@type': 'HowToStep',
-      name: 'Contract and Kickoff',
-      text: 'Review and sign the contract, then we begin work on your project with regular updatesand communication.',
-    },
-    {
-      '@type': 'HowToStep',
-      name: 'Project Execution',
-      text: 'We deliver our services with regular check-ins, progress reports, and ongoing support throughout the engagement.',
-    },
-  ],
-};
 
 export default async function AboutPage({ params }: AboutPageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
 
+  const tMeta = await getTranslations({ locale, namespace: 'meta.about' });
+  const tNav = await getTranslations({ locale, namespace: 'navigation' });
+  const tServices = await getTranslations({ locale, namespace: 'services' });
+
+  const crumbs = [{ name: tNav('about'), path: '/about' }];
+  const steps = howToSteps[locale === 'fr' ? 'fr' : 'en'];
+
+  const schema = graph([
+    webPageNode({
+      locale,
+      path: '/about',
+      title: tMeta('title'),
+      description: tMeta('description'),
+      type: 'AboutPage',
+    }),
+    breadcrumbNode(locale, crumbs),
+    {
+      '@type': 'HowTo',
+      name: locale === 'fr' ? 'Comment travailler avec Paraysco Consulting' : 'How to work with Paraysco Consulting',
+      description:
+        locale === 'fr'
+          ? "Les étapes pour engager Paraysco Consulting sur un projet immobilier, d'ingénierie, de construction ou de conseil."
+          : 'The steps to engage Paraysco Consulting for a real estate, engineering, construction or business consulting project.',
+      inLanguage: locale,
+      totalTime: 'P1D',
+      step: steps.map(([name, text], index) => ({
+        '@type': 'HowToStep',
+        position: index + 1,
+        name,
+        text,
+      })),
+    },
+  ]);
+
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(howToSchema) }}
-      />
+      <JsonLd data={schema} />
+      <div className="container mx-auto px-4 pt-6">
+        <Breadcrumbs locale={locale} items={crumbs} homeLabel={tNav('home')} />
+      </div>
       <AboutClientPage />
+      <RelatedLinks
+        locale={locale}
+        heading={locale === 'fr' ? 'Services et ressources associés' : 'Related services and resources'}
+        intro={
+          locale === 'fr'
+            ? "Découvrez les expertises de Paraysco Consulting et les pages qui détaillent l'équipe, les filiales et la prise de contact."
+            : 'Explore the practices that sit behind the firm, plus the pages for the team, subsidiary companies and contact.'
+        }
+        links={[
+          { title: tServices('title'), path: '/services' },
+          { title: tNav('team'), path: '/team' },
+          { title: tNav('consultants'), path: '/consultants' },
+          { title: tNav('subcompanies'), path: '/#subcompanies' },
+          { title: tNav('contact'), description: tNav('contactDescription'), path: '/contact' },
+        ]}
+        className="py-20 bg-white dark:bg-gray-900"
+      />
       <CTASection locale={locale as Locale} />
     </>
   );

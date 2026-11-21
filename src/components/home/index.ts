@@ -6,6 +6,5 @@ export { FounderSection } from './founder-section';
 export { SubcompaniesSection } from './subcompanies-section';
 export { TestimonialsSection } from './testimonials-section';
 export { CTASection } from './cta-section';
-export { FAQSection } from './faq-section';
 export { NewsletterSection } from './newsletter-section';
 export { ExploreLinksSection } from './explore-links-section';

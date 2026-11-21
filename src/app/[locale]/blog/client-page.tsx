@@ -14,33 +14,36 @@ import { createClient } from '@/lib/supabase/client';
 
 interface BlogPost {
   id: string;
+  slug?: string | null;
   title: string;
-  content: string;
-  excerpt: string;
+  content: string | null;
+  excerpt: string | null;
   cover_image?: string | null;
   image_url?: string | null;
-  author_name: string;
+  author_name: string | null;
   is_published: boolean;
   published_at: string | null;
-  created_at: string;
+  created_at: string | null;
 }
 
 const categories = ['All', 'Insights', 'Guide', 'News', 'Updates'];
 const POSTS_PER_PAGE = 6;
 
-export default function BlogClientPage() {
+export default function BlogClientPage({ initialPosts }: { initialPosts?: BlogPost[] }) {
   const locale = useLocale();
   const t = useTranslations('blog');
-  const [posts, setPosts] = useState<BlogPost[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [posts, setPosts] = useState<BlogPost[]>(initialPosts ?? []);
+  const [isLoading, setIsLoading] = useState(!initialPosts?.length);
   
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [currentPage, setCurrentPage] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
-    fetchPosts();
-  }, []);
+    // The server already rendered the published posts. Only fall back to a
+    // client fetch when the initial payload was empty (e.g. data-layer error).
+    if (!initialPosts?.length) fetchPosts();
+  }, [initialPosts]);
 
   const fetchPosts = async () => {
     setIsLoading(true);
@@ -85,7 +88,7 @@ export default function BlogClientPage() {
     }
   };
 
-  const calculateReadingTime = (content: string) => {
+  const calculateReadingTime = (content: string | null) => {
     const wordsPerMinute = 200;
     const words = content?.split(/\s+/).length || 0;
     return Math.ceil(words / wordsPerMinute);
@@ -153,7 +156,7 @@ export default function BlogClientPage() {
               <Loader2 className="h-8 w-8 animate-spin text-primary-600" />
             </div>
           ) : paginatedPosts.length > 0 ? (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8"><h2 className="sr-only">{locale === 'fr' ? "Derniers articles" : "Latest articles"}</h2>
               {paginatedPosts.map((post, index) => (
                 <motion.div
                   key={post.id}
@@ -161,7 +164,7 @@ export default function BlogClientPage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5, delay: index * 0.1 }}
                 >
-                  <Link href={`/${locale}/blog/${post.id}`}>
+                  <Link href={`/${locale}/blog/${post.slug || post.id}`}>
                     <Card className="h-full overflow-hidden hover:shadow-xl transition-shadow duration-300 cursor-pointer">
                       <div className="aspect-[16/9] bg-gradient-to-br from-primary-100 to-primary-200 dark:from-primary-900 dark:to-primary-800 relative">
                         {post.cover_image || post.image_url ? (
@@ -185,7 +188,7 @@ export default function BlogClientPage() {
                         <div className="flex items-center space-x-4 text-sm text-gray-500 dark:text-gray-400 mb-4">
                           <span className="flex items-center">
                             <Calendar className="h-4 w-4 mr-1" />
-                            {post.published_at ? new Date(post.published_at).toLocaleDateString() : new Date(post.created_at).toLocaleDateString()}
+                            {post.published_at || post.created_at ? new Date(post.published_at || post.created_at!).toLocaleDateString() : ''}
                           </span>
                           <span className="flex items-center">
                             <Clock className="h-4 w-4 mr-1" />

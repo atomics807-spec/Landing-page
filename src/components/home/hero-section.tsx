@@ -50,6 +50,7 @@ export async function HeroSection({ locale }: HeroSectionProps) {
             </h1>
 
             <p
+              data-speakable
               className={`text-lg md:text-xl text-gray-600 dark:text-gray-300 mb-8 max-w-xl mx-auto lg:mx-0 ${fadeUpDelay('300')}`}
             >
               {t('subtitle')}

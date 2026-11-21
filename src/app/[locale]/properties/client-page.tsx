@@ -32,20 +32,20 @@ interface Property {
   bedrooms: number | null;
   bathrooms: number | null;
   area_sqm: number | null;
-  features: string[];
-  images: string[];
+  features: string[] | null;
+  images: string[] | null;
   is_featured: boolean;
   is_active: boolean;
 }
 
-export default function PropertiesClientPage() {
+export default function PropertiesClientPage({ initialProperties }: { initialProperties?: Property[] }) {
   const locale = useLocale();
   const t = useTranslations('properties');
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [properties, setProperties] = useState<Property[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [properties, setProperties] = useState<Property[]>(initialProperties ?? []);
+  const [loading, setLoading] = useState(!initialProperties?.length);
   const [error, setError] = useState<string | null>(null);
 
   const statusColors: Record<string, string> = {
@@ -56,6 +56,9 @@ export default function PropertiesClientPage() {
   };
 
   useEffect(() => {
+    // Posts are server-rendered; only fetch when the initial payload is empty.
+    if (initialProperties?.length) return;
+
     async function fetchProperties() {
       try {
         const supabase = createClient();
@@ -79,7 +82,7 @@ export default function PropertiesClientPage() {
     }
 
     fetchProperties();
-  }, []);
+  }, [initialProperties]);
 
   // Filter properties based on search and filters
   const filteredProperties = properties.filter((property) => {
@@ -175,7 +178,7 @@ export default function PropertiesClientPage() {
               <p className="text-gray-500 dark:text-gray-400">No properties found.</p>
             </div>
           ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8"><h2 className="sr-only">{locale === 'fr' ? "Biens disponibles" : "Available properties"}</h2>
               {filteredProperties.map((property, index) => (
                 <motion.div
                   key={property.id}

@@ -231,3 +231,51 @@ Each subsidiary now has a logo and a dedicated landing page.
   (tagline/heroSubtitle/about/services/highlights) and
   `meta.subsidiaries.<key>` to both message files. `next build` prerenders it
   automatically.
+
+## SEO, crawl architecture and AI-search readiness (2026-11)
+
+Canonical host is `https://www.parayscoconsulting.com`. There is no root
+document: `/` 308s to `/en`, and every public page is locale-prefixed.
+
+- `src/lib/seo.ts` is the single source for `SITE_NAME`, `getSiteUrl()`,
+  `normalizePath()`, `localePath()`, `canonicalUrl()` and `buildMetadata()`.
+  `buildMetadata()` emits a self-referencing canonical plus reciprocal
+  `en`/`fr`/`x-default` hreflang. Use it for every public page; do not hand-roll
+  `alternates`.
+- `next.config.js` pins `trailingSlash: false` and redirects legacy entry points
+  (`/index.html`, `/home`) in one 308. `src/middleware.ts` collapses apex→www,
+  duplicate/trailing slashes, case-mismatched locales and prefixless roots
+  (`/services` → `/en/services`) before next-intl. Keep new top-level routes in
+  `prefixedRoots`.
+- `src/lib/structured-data.ts` holds the entity graph. `[locale]/layout.tsx`
+  emits `Organization` + `ProfessionalService` and `WebSite` once per locale.
+  Pages emit their own `WebPage`/`AboutPage`/`CollectionPage`/`ItemPage`,
+  `BreadcrumbList`, and `Service`/`Product`/`RealEstateListing`/`BlogPosting`.
+  Use `graph([...])` and `JsonLd`; never inline a second `ld+json` script.
+- `src/components/seo/` contains server-rendered `Breadcrumbs`, `FaqAccordion`,
+  `RelatedLinks` and `JsonLd`. `FaqAccordion` uses native `<details>` so the
+  answers are in the initial HTML. FAQ content lives in `src/lib/faqs.ts` and is
+  shared by the visible block and `FAQPage` schema.
+- `src/app/sitemap.ts` lists only routes that return 200 and carry a canonical
+  (no naked root, no auth/profile/admin, no redirecting URLs). It reads
+  published posts and active properties from Supabase at request time.
+  `src/app/robots.ts` disallows private roots and names AI/search crawlers.
+- Blog and property listings are server-rendered with initial data
+  (`initialPosts` / `initialProperties`) so article/listing links exist in the
+  HTML. Blog UUID URLs 308 to their slug. Keep the client fetch only as a
+  fallback for an empty payload.
+- `public/llms.txt` was removed deliberately: Google does not use it. Google's
+  AI Overviews/AI Mode use normal Googlebot and the same ranking systems;
+  `Google-Extended` only controls Gemini training/grounding. Keep content
+  indexable and snippet-eligible (`max-snippet:-1`, `max-image-preview:large`).
+  FAQ rich results are limited to authoritative government/health sites and
+  HowTo rich results are retired, so those schemas are for machine readability,
+  not guaranteed Google SERP features.
+- Cloudflare may inject a managed `robots.txt` that blocks GPTBot/ClaudeBot/
+  Google-Extended/CCBot before the origin route runs. If production
+  `robots.txt` differs from `src/app/robots.ts`, disable the Cloudflare managed
+  robots.txt (or allow those agents) in the Cloudflare dashboard.
+
+Verify with `npx tsc --noEmit`, `npm run build`, then `npm start` and check
+canonicals, sitemap URLs (all 200), redirect status codes (308), and JSON-LD
+blocks.

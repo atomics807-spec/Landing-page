@@ -4,6 +4,11 @@ const withNextIntl = createNextIntlPlugin('./src/i18n.ts');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Canonical URLs never carry a trailing slash. Keeping this explicit stops
+  // Next.js from inferring the opposite on a future upgrade and guarantees the
+  // /en/ -> /en 308 is the only slash redirect in the stack.
+  trailingSlash: false,
+  poweredByHeader: false,
   // Next.js 15.2+ streams metadata into the body for non-bot user agents and
   // lets React hoist it client-side; only listed bots get it in <head>. That
   // makes tooling which reads the raw HTML (Lighthouse's SEO audit included)
@@ -38,8 +43,37 @@ const nextConfig = {
       },
     ],
   },
+  async redirects() {
+    // Legacy entry points that Google still reports as "Page with redirect".
+    // Each one resolves in a single 308 hop to the canonical locale homepage
+    // instead of chaining through the middleware.
+    return [
+      { source: '/index.html', destination: '/en', permanent: true },
+      { source: '/home', destination: '/en', permanent: true },
+      { source: '/en/index.html', destination: '/en', permanent: true },
+      { source: '/fr/index.html', destination: '/fr', permanent: true },
+    ];
+  },
   async headers() {
     return [
+      {
+        // The sitemap is generated per request; let the CDN edge cache it for
+        // an hour so Googlebot does not pay the full Supabase round trip.
+        source: '/sitemap.xml',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400' },
+          { key: 'Content-Type', value: 'application/xml; charset=utf-8' },
+        ],
+      },
+      {
+        // App-only surfaces must never be indexed even if a bot ignores robots.txt.
+        source: '/admin',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
+        source: '/admin/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
       {
         // Service worker must not be cached so updates reach clients quickly,
         // and must be served with a JS mime type (Next serves /public as-is).

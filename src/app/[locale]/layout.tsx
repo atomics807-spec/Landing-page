@@ -5,7 +5,8 @@ import { locales, type Locale } from '@/i18n';
 import { Header, Footer } from '@/components/layout';
 import { cn } from '@/lib/utils';
 import { CookieConsent } from '@/components/cookie-consent';
-import { getSiteUrl } from '@/lib/seo';
+import { JsonLd } from '@/components/seo';
+import { graph, organizationNode, webSiteNode } from '@/lib/structured-data';
 
 export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
@@ -15,67 +16,6 @@ interface LocaleLayoutProps {
   children: React.ReactNode;
   params: Promise<{ locale: string }>;
 }
-
-const baseUrl = getSiteUrl();
-
-const organizationSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'Organization',
-  '@id': `${baseUrl}/#organization`,
-  name: 'Paraysco Consulting Inc.',
-  legalName: 'Paraysco Consulting Inc.',
-  url: baseUrl,
-  logo: `${baseUrl}/logo.png`,
-  telephone: '+237 676 914 581',
-  email: 'info@parayscoconsulting.com',
-  address: {
-    '@type': 'PostalAddress',
-    streetAddress: 'Bota Middle Farms',
-    addressLocality: 'Limbe',
-    addressRegion: 'South West Region',
-    addressCountry: 'CM',
-  },
-  availableLanguage: ['en', 'fr'],
-  knowsAbout: [
-    'Real Estate & Property Management',
-    'Engineering & Infrastructure',
-    'Construction Project Management',
-    'Procurement & Supply Chain',
-    'Investment Advisory',
-    'Business Consultancy',
-  ],
-};
-
-const consultingServiceSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'ConsultingService',
-  '@id': `${baseUrl}/#consulting-service`,
-  name: 'Paraysco Consulting Services',
-  provider: { '@id': `${baseUrl}/#organization` },
-  serviceType: [
-    'Real Estate & Property Management',
-    'Engineering & Infrastructure',
-    'Construction Project Management',
-    'Procurement & Supply Chain',
-    'Investment Advisory',
-    'Business Consultancy',
-  ],
-  areaServed: { '@type': 'Country', name: 'Cameroon' },
-  availableLanguage: ['en', 'fr'],
-  address: {
-    '@type': 'PostalAddress',
-    streetAddress: 'Bota Middle Farms',
-    addressLocality: 'Limbe',
-    addressRegion: 'South West Region',
-    addressCountry: 'CM',
-  },
-  contactPoint: {
-    '@type': 'ContactPoint',
-    telephone: '+237 676 914 581',
-    email: 'info@parayscoconsulting.com',
-    contactType: 'customer service',
-  },
-};
 
 export default async function LocaleLayout({
   children,
@@ -90,20 +30,22 @@ export default async function LocaleLayout({
   setRequestLocale(locale);
 
   const messages = await getMessages();
+  const siteGraph = graph([organizationNode(locale), webSiteNode(locale)]);
 
   return (
     <div className={cn('min-h-screen flex flex-col')}>
       <NextIntlClientProvider messages={messages}>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(consultingServiceSchema) }}
-        />
+        <JsonLd data={siteGraph} />
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-[100] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-primary-700 focus:shadow-lg"
+        >
+          Skip to content
+        </a>
         <Header locale={locale as Locale} />
-        <main className="flex-1 pt-28">{children}</main>
+        <main id="main-content" className="flex-1 pt-28">
+          {children}
+        </main>
         <Footer locale={locale as Locale} />
         <CookieConsent locale={locale} />
       </NextIntlClientProvider>

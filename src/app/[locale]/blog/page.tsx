@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { createClient } from '@/lib/supabase/server';
-import { absoluteUrl, buildHreflang, getSiteUrl } from '@/lib/seo';
+import { buildMetadata } from '@/lib/seo';
+import { breadcrumbNode, graph, webPageNode } from '@/lib/structured-data';
+import { canonicalUrl } from '@/lib/seo';
+import { Breadcrumbs, JsonLd } from '@/components/seo';
 import BlogClientPage from './client-page';
 
 interface BlogPageProps {
@@ -10,23 +13,26 @@ interface BlogPageProps {
 
 interface BlogPostRow {
   id: string;
+  slug: string | null;
   title: string;
   excerpt: string | null;
+  content: string | null;
   cover_image: string | null;
   image_url: string | null;
   category: string | null;
   published_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
   author_name: string | null;
+  is_published: boolean;
 }
-
-const baseUrl = getSiteUrl();
 
 async function getPosts(): Promise<BlogPostRow[]> {
   try {
     const supabase = await createClient();
     const { data } = await supabase
       .from('newsletters')
-      .select('id, title, excerpt, cover_image, image_url, category, published_at, author_name')
+      .select('*')
       .eq('is_published', true)
       .order('published_at', { ascending: false });
     return (data ?? []) as BlogPostRow[];
@@ -38,14 +44,13 @@ async function getPosts(): Promise<BlogPostRow[]> {
 export async function generateMetadata({ params }: BlogPageProps): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'meta.blog' });
-  return {
+
+  return buildMetadata({
     title: t('title'),
     description: t('description'),
-    alternates: {
-      canonical: absoluteUrl(`/${locale}/blog`),
-      ...buildHreflang(locale, '/blog'),
-    },
-  };
+    path: '/blog',
+    locale,
+  });
 }
 
 export default async function BlogPage({ params }: BlogPageProps) {
@@ -53,34 +58,51 @@ export default async function BlogPage({ params }: BlogPageProps) {
   setRequestLocale(locale);
 
   const posts = await getPosts();
-  const blogSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'Blog',
-    name: 'Paraysco Consulting Blog',
-    description: 'Insights on real estate, engineering, construction, procurement, investment, and business consultancy in Africa',
-    url: absoluteUrl(`/${locale}/blog`),
-    blogPost: posts.map((post) => ({
-      '@type': 'BlogPosting',
-      headline: post.title,
-      description: post.excerpt || undefined,
-      image: post.cover_image || post.image_url || undefined,
-      datePublished: post.published_at || undefined,
-      author: {
-        '@type': 'Person',
-        name: post.author_name || 'Paraysco Consulting',
-      },
-      url: absoluteUrl(`/${locale}/blog/${post.id}`),
-      mainEntityOfPage: absoluteUrl(`/${locale}/blog/${post.id}`),
-    })),
-  };
+  const tMeta = await getTranslations({ locale, namespace: 'meta.blog' });
+  const tNav = await getTranslations({ locale, namespace: 'navigation' });
+  const crumbs = [{ name: tNav('blog'), path: '/blog' }];
+
+  const schema = graph([
+    webPageNode({
+      locale,
+      path: '/blog',
+      title: tMeta('title'),
+      description: tMeta('description'),
+      type: 'CollectionPage',
+    }),
+    breadcrumbNode(locale, crumbs),
+    {
+      '@type': 'Blog',
+      '@id': `${canonicalUrl(locale, '/blog')}#blog`,
+      url: canonicalUrl(locale, '/blog'),
+      name: 'Paraysco Consulting Blog',
+      description:
+        'Insights on real estate, engineering, construction, procurement, investment, and business consultancy in Africa',
+      inLanguage: locale,
+      blogPost: posts.map((post) => ({
+        '@type': 'BlogPosting',
+        '@id': `${canonicalUrl(locale, `/blog/${post.slug || post.id}`)}#article`,
+        url: canonicalUrl(locale, `/blog/${post.slug || post.id}`),
+        headline: post.title,
+        description: post.excerpt || undefined,
+        image: post.cover_image || post.image_url || undefined,
+        datePublished: post.published_at || post.created_at || undefined,
+        dateModified: post.updated_at || post.published_at || undefined,
+        author: {
+          '@type': 'Person',
+          name: post.author_name || 'Paraysco Consulting',
+        },
+      })),
+    },
+  ]);
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(blogSchema) }}
-      />
-      <BlogClientPage />
+      <JsonLd data={schema} />
+      <div className="container mx-auto px-4 pt-6">
+        <Breadcrumbs locale={locale} items={crumbs} homeLabel={tNav('home')} />
+      </div>
+      <BlogClientPage initialPosts={posts} />
     </>
   );
 }

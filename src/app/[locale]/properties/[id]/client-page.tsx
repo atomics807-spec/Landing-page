@@ -22,19 +22,30 @@ interface Property {
   bedrooms: number;
   bathrooms: number;
   area_sqm: number;
-  features: string[];
-  images: string[];
+  features: string[] | null;
+  images: string[] | null;
   is_featured: boolean;
   is_active: boolean;
 }
 
-export default function PropertyDetailClientPage({ locale, id }: { locale: string; id: string }) {
-  const [property, setProperty] = useState<Property | null>(null);
-  const [loading, setLoading] = useState(true);
+export default function PropertyDetailClientPage({
+  locale,
+  id,
+  initialProperty,
+}: {
+  locale: string;
+  id: string;
+  initialProperty?: Property | null;
+}) {
+  const [property, setProperty] = useState<Property | null>(initialProperty ?? null);
+  const [loading, setLoading] = useState(!initialProperty);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isSharing, setIsSharing] = useState(false);
 
   useEffect(() => {
+    // The server component already fetched and rendered the listing.
+    if (initialProperty) return;
+
     async function fetchProperty() {
       const supabase = createClient();
       const { data } = await supabase
@@ -49,7 +60,7 @@ export default function PropertyDetailClientPage({ locale, id }: { locale: strin
       setLoading(false);
     }
     fetchProperty();
-  }, [id]);
+  }, [id, initialProperty]);
 
   const handleShare = async () => {
     setIsSharing(true);
@@ -73,15 +84,17 @@ export default function PropertyDetailClientPage({ locale, id }: { locale: strin
     setIsSharing(false);
   };
 
+  const images = property?.images ?? [];
+
   const nextImage = () => {
-    if (property && property.images.length > 0) {
-      setCurrentImageIndex((prev) => (prev + 1) % property.images.length);
+    if (images.length) {
+      setCurrentImageIndex((prev) => (prev + 1) % images.length);
     }
   };
 
   const prevImage = () => {
-    if (property && property.images.length > 0) {
-      setCurrentImageIndex((prev) => (prev - 1 + property.images.length) % property.images.length);
+    if (images.length) {
+      setCurrentImageIndex((prev) => (prev - 1 + images.length) % images.length);
     }
   };
 
@@ -155,7 +168,7 @@ export default function PropertyDetailClientPage({ locale, id }: { locale: strin
                   height={600}
                   loading="lazy"
                 />
-                {property.images.length > 1 && (
+                {(property.images?.length ?? 0) > 1 && (
                   <>
                     <button
                       onClick={prevImage}

@@ -1,87 +1,131 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { setRequestLocale } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { createClient } from '@/lib/supabase/server';
-import { absoluteUrl, buildHreflang, getSiteUrl } from '@/lib/seo';
+import { buildMetadata } from '@/lib/seo';
+import {
+  breadcrumbNode,
+  graph,
+  realEstateListingNode,
+  webPageNode,
+} from '@/lib/structured-data';
+import { Breadcrumbs, JsonLd, RelatedLinks } from '@/components/seo';
 import PropertyDetailClientPage from './client-page';
+import { normalizeProperty, type Property } from '@/lib/properties';
 
 interface PropertyDetailPageProps {
   params: Promise<{ locale: string; id: string }>;
 }
 
-const baseUrl = getSiteUrl();
+async function getProperty(id: string): Promise<Property | null> {
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from('properties')
+      .select('*')
+      .eq('id', id)
+      .eq('is_active', true)
+      .maybeSingle();
+    return data ? normalizeProperty(data as Partial<Property>) : null;
+  } catch {
+    return null;
+  }
+}
 
-async function getProperty(id: string) {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from('properties')
-    .select('*')
-    .eq('id', id)
-    .single();
-  return Array.isArray(data) ? (data[0] ?? null) : data;
+async function getRelatedProperties(id: string, limit = 3) {
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from('properties')
+      .select('id, title, location, price, currency, images')
+      .eq('is_active', true)
+      .neq('id', id)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    return data ?? [];
+  } catch {
+    return [];
+  }
 }
 
 export async function generateMetadata({ params }: PropertyDetailPageProps): Promise<Metadata> {
   const { locale, id } = await params;
 
   const property = await getProperty(id);
- if (!property) return {};
+  if (!property) return {};
 
   const title = property.title;
- const description = property.description?.slice(0, 160) || `${property.title} in ${property.location}`;
+  const description = property.description?.slice(0, 160) || `${property.title} in ${property.location}`;
 
-  return {
+  return buildMetadata({
     title: `${title} | Paraysco Consulting`,
     description,
-    openGraph: {
-      title,
-      description,
-      type: 'website',
-      url: absoluteUrl(`/${locale}/properties/${id}`),
-      images: property.images?.[0] ? [{ url: property.images[0] }] : undefined,
-      locale: `${locale}_CM`,
-    },
-    alternates: {
-      canonical: absoluteUrl(`/${locale}/properties/${id}`),
-      ...buildHreflang(locale, `/properties/${id}`),
-    },
-  };
+    path: `/properties/${id}`,
+    locale,
+    image: property.images?.[0] || '/og-image.jpg',
+  });
 }
 
 export default async function PropertyDetailPage({ params }: PropertyDetailPageProps) {
-  const { locale, id } = await params; setRequestLocale(locale);
+  const { locale, id } = await params;
+  setRequestLocale(locale);
 
   const property = await getProperty(id);
- if (!property) notFound();
+  if (!property) notFound();
 
-  const schemaType = property.property_type === 'residential' ? 'SingleFamilyResidence' : 'RealEstateListing';
-  const propertyStatus = property.status === 'sold' ? 'Sold' : property.status === 'rented' ? 'For Rent' : 'For Sale';
+  const tNav = await getTranslations({ locale, namespace: 'navigation' });
+  const tServices = await getTranslations({ locale, namespace: 'services' });
+  const related = await getRelatedProperties(id);
+  const path = `/properties/${id}`;
 
-  const schema = {
-    '@context': 'https://schema.org',
-    '@type': schemaType,
-    name: property.title,
-    description: property.description?.slice(0, 300) || property.title,
-    image: property.images?.[0] ? property.images : undefined,
-    datePosted: property.created_at || undefined,
-    offers: {
-      '@type': 'Offer',
-      price: Number(property.price),
-      priceCurrency: property.currency || 'USD',
-      availability: 'https://schema.org/InStock',
-      itemCondition: 'https://schema.org/UsedCondition',
-      url: absoluteUrl(`/${locale}/properties/${id}`),
-      ...(propertyStatus ? { name: propertyStatus } : {}),
-    },
-  };
+  const crumbs = [
+    { name: tNav('properties'), path: '/properties' },
+    { name: property.title, path },
+  ];
+
+  const schema = graph([
+    webPageNode({
+      locale,
+      path,
+      title: property.title,
+      description: property.description?.slice(0, 160) || property.title,
+      type: 'ItemPage',
+    }),
+    realEstateListingNode({ locale, path, property }),
+    breadcrumbNode(locale, crumbs),
+  ]);
+
+  const relatedLinks = [
+    ...related.map((item) => ({
+      title: item.title,
+      description: item.location,
+      path: `/properties/${item.id}`,
+    })),
+    { title: tServices('title'), path: '/services' },
+    { title: tNav('sourcing'), description: tNav('sourcingDescription'), path: '/sourcing' },
+    { title: tNav('contact'), description: tNav('contactDescription'), path: '/contact' },
+  ];
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      <JsonLd data={schema} />
+      <div className="container mx-auto px-4 pt-6">
+        <Breadcrumbs locale={locale} items={crumbs} homeLabel={tNav('home')} />
+      </div>
+      <article>
+        <PropertyDetailClientPage locale={locale} id={id} initialProperty={property} />
+      </article>
+      <RelatedLinks
+        locale={locale}
+        heading={locale === 'fr' ? 'Autres biens et ressources' : 'More properties and resources'}
+        intro={
+          locale === 'fr'
+            ? "Comparez avec d'autres biens actifs et découvrez les services qui accompagnent l'achat ou la location."
+            : 'Compare other active listings and explore the services that support a purchase or lease.'
+        }
+        links={relatedLinks}
+        className="py-20 bg-gray-50 dark:bg-gray-800/40"
       />
-      <PropertyDetailClientPage locale={locale} id={id} />
     </>
   );
 }

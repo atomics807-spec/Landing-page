@@ -17,7 +17,14 @@ import {
 import { Button } from '@/components/ui/button';
 import { Reveal } from '@/components/ui/reveal';
 import { RevealObserver } from '@/components/ui/reveal-observer';
-import { absoluteUrl, buildHreflang, getSiteUrl } from '@/lib/seo';
+import { absoluteUrl, buildMetadata, getSiteUrl } from '@/lib/seo';
+import {
+  breadcrumbNode,
+  graph,
+  webPageNode,
+  type Crumb,
+} from '@/lib/structured-data';
+import { Breadcrumbs, JsonLd } from '@/components/seo';
 import { subsidiaries, getSubsidiary, getSubsidiaryPath } from '@/lib/subsidiaries';
 import type { Locale } from '@/i18n';
 
@@ -42,21 +49,13 @@ export async function generateMetadata({ params }: SubsidiaryPageProps): Promise
   const title = t(`${company.key}.title`);
   const description = t(`${company.key}.description`);
 
-  return {
+  return buildMetadata({
     title,
     description,
-    alternates: {
-      canonical: absoluteUrl(`/${locale}/subsidiaries/${slug}`),
-      ...buildHreflang(locale, `/subsidiaries/${slug}`),
-    },
-    openGraph: {
-      title,
-      description,
-      type: 'website',
-      url: absoluteUrl(`/${locale}/subsidiaries/${slug}`),
-      images: [{ url: company.logo }],
-    },
-  };
+    path: `/subsidiaries/${slug}`,
+    locale,
+    image: company.logo,
+  });
 }
 
 interface ServiceItem {
@@ -73,6 +72,7 @@ export default async function SubsidiaryPage({ params }: SubsidiaryPageProps) {
 
   const t = await getTranslations('subsidiaries');
   const tSub = await getTranslations('subcompanies');
+  const tNav = await getTranslations('navigation');
 
   const name = tSub(`${company.key}.name`);
   const tagline = t(`${company.key}.tagline`);
@@ -83,29 +83,53 @@ export default async function SubsidiaryPage({ params }: SubsidiaryPageProps) {
 
   const others = subsidiaries.filter((c) => c.slug !== company.slug);
 
-  const schema = {
-    '@context': 'https://schema.org',
-    '@type': 'Organization',
-    '@id': `${baseUrl}/#${company.slug}`,
-    name,
-    slogan: tagline,
-    description: heroSubtitle,
-    url: absoluteUrl(`/${locale}/subsidiaries/${company.slug}`),
-    logo: `${baseUrl}${company.logo}`,
-    parentOrganization: { '@id': `${baseUrl}/#organization` },
-    areaServed: [
-      { '@type': 'Country', name: 'Cameroon' },
-      { '@type': 'Country', name: 'Nigeria' },
-    ],
-    knowsAbout: services.map((s) => s.title),
-  };
+  const crumbs: Crumb[] = [
+    { name: tNav('subcompanies'), path: '/#subcompanies' },
+    { name, path: `/subsidiaries/${company.slug}` },
+  ];
+
+  const schema = graph([
+    webPageNode({
+      locale,
+      path: `/subsidiaries/${company.slug}`,
+      title: name,
+      description: heroSubtitle,
+    }),
+    {
+      '@type': ['Organization', 'LocalBusiness'],
+      '@id': `${baseUrl}/#${company.slug}`,
+      name,
+      slogan: tagline,
+      description: heroSubtitle,
+      url: absoluteUrl(`/${locale}/subsidiaries/${company.slug}`),
+      logo: `${baseUrl}${company.logo}`,
+      parentOrganization: { '@id': `${baseUrl}/#organization` },
+      areaServed: [
+        { '@type': 'Country', name: 'Cameroon' },
+        { '@type': 'Country', name: 'Nigeria' },
+      ],
+      knowsAbout: services.map((service) => service.title),
+      makesOffer: services.map((service) => ({
+        '@type': 'Offer',
+        itemOffered: {
+          '@type': 'Service',
+          name: service.title,
+          description: service.description,
+          provider: { '@id': `${baseUrl}/#${company.slug}` },
+        },
+      })),
+    },
+    breadcrumbNode(locale, crumbs),
+  ]);
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-      />
+      <JsonLd data={schema} />
+      <div className="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+        <div className="container mx-auto px-4 py-3">
+          <Breadcrumbs locale={locale} items={crumbs} homeLabel={tNav('home')} />
+        </div>
+      </div>
       <RevealObserver />
 
       {/* Hero */}

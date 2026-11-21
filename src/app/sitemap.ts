@@ -5,144 +5,140 @@ import { locales } from '@/i18n';
 import { subsidiaries } from '@/lib/subsidiaries';
 
 /**
- * Sitemap queries Supabase for indexable dynamic content, so it must not be
- * prerendered at build time (the DB isn't available then). It degrades to the
- * static localized routes if the data fetch fails.
+ * The sitemap is built from the same route list the app actually serves, so it
+ * can never advertise a redirecting URL. The previous version emitted the naked
+ * root (`https://www.parayscoconsulting.com`), which the middleware 308s to
+ * `/en`; that single entry is what Search Console reported as "Page with
+ * redirect". Every entry below is a 200 response with a self-referencing
+ * canonical.
+ *
+ * Supabase-backed entries are fetched at request time (the DB is not available
+ * during `next build`) and the sitemap degrades to the static routes on error.
  */
 export const dynamic = 'force-dynamic';
 
-// Routes that are always emitted, under every locale. Never include pages that are
-// noindexed, redirect, or non-canonical. Collection pages backed by Supabase
-// (products, team, consultants, gallery) are emitted dynamically instead, so
-// they don't appear twice with differing lastmod signals.
-
-const staticRoutes = [
-  '',
-  '/about',
-  '/services',
-  '/properties',
-  '/blog',
-  '/sourcing',
-  '/careers',
-  '/contact',
-  '/terms',
-  '/privacy',
-  '/cookies',
-];
-
-interface CollectionMeta {
+interface StaticRoute {
   path: string;
-  updatedAt?: string;
+  priority: number;
 }
+
+// Ordered by business value. Only pages that render a unique, indexable
+// document belong here.
+const staticRoutes: StaticRoute[] = [
+  { path: '/services', priority: 0.9 },
+  { path: '/about', priority: 0.8 },
+  { path: '/contact', priority: 0.8 },
+  { path: '/properties', priority: 0.8 },
+  { path: '/sourcing', priority: 0.7 },
+  { path: '/products', priority: 0.7 },
+  { path: '/consultants', priority: 0.7 },
+  { path: '/team', priority: 0.6 },
+  { path: '/blog', priority: 0.7 },
+  { path: '/gallery', priority: 0.5 },
+  { path: '/careers', priority: 0.5 },
+  { path: '/privacy', priority: 0.2 },
+  { path: '/terms', priority: 0.2 },
+  { path: '/cookies', priority: 0.2 },
+];
 
 interface DynamicEntry {
   path: string;
   updatedAt?: string;
+  priority: number;
 }
 
 async function fetchDynamicContent() {
   const blog: DynamicEntry[] = [];
   const properties: DynamicEntry[] = [];
-  const products: CollectionMeta[] = [];
-  const teams: CollectionMeta[] = [];
-  const consultants: CollectionMeta[] = [];
-  const gallery: CollectionMeta[] = [];
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  if (supabaseUrl && supabaseAnonKey) {
-
-    try {
-      const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-        auth: { persistSession: false },
-      });
-
-      // Scope every query to the rows the public pages actually render: published
-      // blog posts and active listings for the collection pages. updated_at is
-      // the data-freshness signal (ISO timestamptz from Postgres).
-
-      const [postsResult, propertiesResult, productsResult, teamsResult, consultantsResult, galleryResult] = await Promise.all([
-        supabase.from('newsletters').select('id, updated_at').eq('is_published', true),
-        supabase.from('properties').select('id, updated_at').eq('is_active', true),
-        supabase.from('products').select('updated_at').eq('is_active', true).order('updated_at', { ascending: false }).limit(1),
-        supabase.from('team_members').select('updated_at').eq('is_active', true).order('updated_at', { ascending: false }).limit(1),
-        supabase.from('consultants').select('updated_at').eq('is_active', true).order('updated_at', { ascending: false }).limit(1),
-        supabase.from('gallery_images').select('updated_at').eq('is_active', true).order('updated_at', { ascending: false }).limit(1),
-      ]);
-
-      for (const post of postsResult.data ?? []) {
-        if (post.id) blog.push({ path: `/blog/${post.id}`, updatedAt: post.updated_at });
-      }
-      for (const property of propertiesResult.data ?? []) {
-        if (property.id) properties.push({ path: `/properties/${property.id}`, updatedAt: property.updated_at });
-      }
-
-      const productsLatest = productsResult.data?.[0]?.updated_at;
-      const teamsLatest = teamsResult.data?.[0]?.updated_at;
-      const consultantsLatest = consultantsResult.data?.[0]?.updated_at;
-      const galleryLatest = galleryResult.data?.[0]?.updated_at;
-
-      if (productsLatest) products.push({ path: '/products', updatedAt: productsLatest });
-      if (teamsLatest) teams.push({ path: '/team', updatedAt: teamsLatest });
-      if (consultantsLatest) consultants.push({ path: '/consultants', updatedAt: consultantsLatest });
-      if (galleryLatest) gallery.push({ path: '/gallery', updatedAt: galleryLatest });
-    } catch (error) {
-      // Never fail the sitemap because of a transient data-layer issue;
-      console.error('Failed to fetch dynamic routes for sitemap:', error);
-    }
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return { blog, properties };
   }
 
-  return { blog, properties, products, teams, consultants, gallery };
+  try {
+    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { persistSession: false },
+    });
+
+    // Scope every query to the rows the public pages actually render: published
+    // articles and active listings. `slug` is the canonical URL segment; the
+    // UUID id is only a legacy fallback for rows created before slugs were used.
+    const [postsResult, propertiesResult] = await Promise.all([
+      supabase
+        .from('newsletters')
+        .select('id, slug, updated_at')
+        .eq('is_published', true)
+        .order('published_at', { ascending: false }),
+      supabase
+        .from('properties')
+        .select('id, updated_at')
+        .eq('is_active', true)
+        .order('updated_at', { ascending: false }),
+    ]);
+
+    for (const post of postsResult.data ?? []) {
+      const segment = post.slug || post.id;
+      if (segment) {
+        blog.push({ path: `/blog/${segment}`, updatedAt: post.updated_at, priority: 0.6 });
+      }
+    }
+
+    for (const property of propertiesResult.data ?? []) {
+      if (property.id) {
+        properties.push({
+          path: `/properties/${property.id}`,
+          updatedAt: property.updated_at,
+          priority: 0.6,
+        });
+      }
+    }
+  } catch (error) {
+    // Never fail the sitemap because of a transient data-layer issue.
+    console.error('Failed to fetch dynamic routes for sitemap:', error);
+  }
+
+  return { blog, properties };
 }
 
-/**
- * English ↔ French reciprocal hreflang mapping for a sitemap entry. Every entry
- * under one locale declares both translations (and x-default) so crawlers
- * treat the pairs as equivalent.
- */
+/** English <-> French reciprocal hreflang map for a sitemap entry. */
 function localeAlternates(baseUrl: string, path: string): MetadataRoute.Sitemap[number]['alternates'] {
+  const suffix = path === '/' ? '' : path;
   return {
     languages: {
-      en: `${baseUrl}/en${path}`,
-      fr: `${baseUrl}/fr${path}`,
-      'x-default': `${baseUrl}/en${path}`,
+      en: `${baseUrl}/en${suffix}`,
+      fr: `${baseUrl}/fr${suffix}`,
+      'x-default': `${baseUrl}/en${suffix}`,
     },
   };
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = getSiteUrl();
-  const dynamic = await fetchDynamicContent();
+  const { blog, properties } = await fetchDynamicContent();
 
   const entries: MetadataRoute.Sitemap = [];
 
-  // Static pages, always indexable under every locale with reciprocal hreflang.
-
-  // Google's 2026 guidance (Gary Illyes): an inaccurate lastmod erodes trust in
-  // the whole sitemap — worse than omitting it. These pages emit no lastmod since
-  // their content has no persisted modification timestamp (they'd otherwise roll with
-  // every request).
-
-    // ==========================================
-  // CRITICAL FIX: Inject Naked Root Domain Page Entry
-  // ==========================================
-  entries.push({
-    url: `${baseUrl}`, // Emits the clean main homepage: https://parayscoconsulting.com
-    alternates: {
-      languages: {
-        en: `${baseUrl}/en`,
-        fr: `${baseUrl}/fr`,
-        'x-default': `${baseUrl}/en`, // Tells Google to fallback to English globally
-      },
-    },
-  });
+  // Locale homepages. The naked root is intentionally absent: it is a 308 to
+  // /en and therefore not a canonical URL.
+  for (const locale of locales) {
+    entries.push({
+      url: `${baseUrl}/${locale}`,
+      priority: 1,
+      changeFrequency: 'weekly',
+      alternates: localeAlternates(baseUrl, '/'),
+    });
+  }
 
   for (const route of staticRoutes) {
     for (const locale of locales) {
       entries.push({
-        url: `${baseUrl}/${locale}${route}`,
-        alternates: localeAlternates(baseUrl, route),
+        url: `${baseUrl}/${locale}${route.path}`,
+        priority: route.priority,
+        changeFrequency: route.priority >= 0.7 ? 'weekly' : 'monthly',
+        alternates: localeAlternates(baseUrl, route.path),
       });
     }
   }
@@ -153,41 +149,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     for (const locale of locales) {
       entries.push({
         url: `${baseUrl}/${locale}${path}`,
+        priority: 0.6,
+        changeFrequency: 'monthly',
         alternates: localeAlternates(baseUrl, path),
       });
     }
   }
 
-  // DB-backed collection listing pages. The static list excluded these routes so they
-  // appear exactly once; lastmod carries the newest record's updated_at when the
-  // data fetch succeeds, and is omitted entirely otherwise (per Google's 2026
-  // hygiene guidance — no fabrication).
-
-  const collections: CollectionMeta[] = [
-    { path: '/products', updatedAt: dynamic.products[0]?.updatedAt },
-    { path: '/team', updatedAt: dynamic.teams[0]?.updatedAt },
-    { path: '/consultants', updatedAt: dynamic.consultants[0]?.updatedAt },
-    { path: '/gallery', updatedAt: dynamic.gallery[0]?.updatedAt },
-  ];
-
-  for (const collection of collections) {
-    for (const locale of locales) {
-      entries.push({
-        url: `${baseUrl}/${locale}${collection.path}`,
-        lastModified: collection.updatedAt ? new Date(collection.updatedAt) : undefined,
-        alternates: localeAlternates(baseUrl, collection.path),
-      });
-    }
-  }
-
-  // Blog posts and property detail pages, rendered under both locales as
-  // alternates of each other.
-
-  for (const entry of [...dynamic.blog, ...dynamic.properties]) {
+  // Blog articles and property listings. `lastModified` is the real row
+  // timestamp; it is omitted when the data layer did not return one rather than
+  // fabricating a freshness signal.
+  for (const entry of [...blog, ...properties]) {
     for (const locale of locales) {
       entries.push({
         url: `${baseUrl}/${locale}${entry.path}`,
         lastModified: entry.updatedAt ? new Date(entry.updatedAt) : undefined,
+        priority: entry.priority,
+        changeFrequency: 'monthly',
         alternates: localeAlternates(baseUrl, entry.path),
       });
     }

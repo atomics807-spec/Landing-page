@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { createClient } from '@/lib/supabase/server';
-import { absoluteUrl, buildHreflang, getSiteUrl } from '@/lib/seo';
+import { buildMetadata, canonicalUrl } from '@/lib/seo';
+import { breadcrumbNode, graph, ORGANIZATION_ID, webPageNode } from '@/lib/structured-data';
+import { Breadcrumbs, JsonLd, RelatedLinks } from '@/components/seo';
 import ProductsClientPage from './client-page';
 
 interface ProductsPageProps {
@@ -20,8 +22,6 @@ interface ProductRow {
   images: string[] | null;
 }
 
-const baseUrl = getSiteUrl();
-
 async function getProducts(): Promise<ProductRow[]> {
   try {
     const supabase = await createClient();
@@ -39,14 +39,13 @@ async function getProducts(): Promise<ProductRow[]> {
 export async function generateMetadata({ params }: ProductsPageProps): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'meta.products' });
-  return {
+
+  return buildMetadata({
     title: t('title'),
     description: t('description'),
-    alternates: {
-      canonical: absoluteUrl(`/${locale}/products`),
-      ...buildHreflang(locale, '/products'),
-    },
-  };
+    path: '/products',
+    locale,
+  });
 }
 
 export default async function ProductsPage({ params }: ProductsPageProps) {
@@ -54,43 +53,69 @@ export default async function ProductsPage({ params }: ProductsPageProps) {
   setRequestLocale(locale);
 
   const products = await getProducts();
-  const productSchema = products.length
-    ? {
-        '@context': 'https://schema.org',
-        '@type': 'ItemList',
-        name: 'Paraysco Consulting Products',
-        itemListElement: products.map((product, index) => ({
-          '@type': 'ListItem',
-          position: index + 1,
-          item: {
-            '@type': 'Product',
-            name: product.name,
-            description: product.description || undefined,
-            category: product.category || undefined,
-            image: product.images?.[0] || product.image_url || undefined,
-            offers: {
-              '@type': 'Offer',
-              price: Number(product.price),
-              priceCurrency: product.currency || 'USD',
-              availability: (product.stock ?? 0) > 0
-                ? 'https://schema.org/InStock'
-                : 'https://schema.org/OutOfStock',
-              url: absoluteUrl(`/${locale}/products`),
+  const t = await getTranslations({ locale, namespace: 'meta.products' });
+  const tNav = await getTranslations({ locale, namespace: 'navigation' });
+  const tServices = await getTranslations({ locale, namespace: 'services' });
+  const crumbs = [{ name: tNav('products'), path: '/products' }];
+
+  const schema = graph([
+    webPageNode({
+      locale,
+      path: '/products',
+      title: t('title'),
+      description: t('description'),
+      type: 'CollectionPage',
+    }),
+    breadcrumbNode(locale, crumbs),
+    products.length
+      ? {
+          '@type': 'ItemList',
+          name: t('title'),
+          numberOfItems: products.length,
+          itemListElement: products.map((product, index) => ({
+            '@type': 'ListItem',
+            position: index + 1,
+            item: {
+              '@type': 'Product',
+              name: product.name,
+              description: product.description || undefined,
+              category: product.category || undefined,
+              image: product.images?.[0] || product.image_url || undefined,
+              offers: {
+                '@type': 'Offer',
+                price: Number(product.price),
+                priceCurrency: product.currency || 'USD',
+                availability:
+                  (product.stock ?? 0) > 0
+                    ? 'https://schema.org/InStock'
+                    : 'https://schema.org/OutOfStock',
+                url: canonicalUrl(locale, '/products'),
+                seller: { '@id': ORGANIZATION_ID() },
+              },
             },
-          },
-        })),
-      }
-    : null;
+          })),
+        }
+      : null,
+  ]);
 
   return (
     <>
-      {productSchema && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
-        />
-      )}
+      <JsonLd data={schema} />
+      <div className="container mx-auto px-4 pt-6">
+        <Breadcrumbs locale={locale} items={crumbs} homeLabel={tNav('home')} />
+      </div>
       <ProductsClientPage />
+      <RelatedLinks
+        locale={locale}
+        heading={locale === 'fr' ? 'Services et ressources associés' : 'Related services and resources'}
+        links={[
+          { title: tServices('title'), path: '/services' },
+          { title: tNav('properties'), description: tNav('propertiesDescription'), path: '/properties' },
+          { title: tNav('sourcing'), description: tNav('sourcingDescription'), path: '/sourcing' },
+          { title: tNav('contact'), description: tNav('contactDescription'), path: '/contact' },
+        ]}
+        className="py-20 bg-white dark:bg-gray-900"
+      />
     </>
   );
 }

@@ -36,9 +36,9 @@ export async function AboutSection({ locale }: AboutSectionProps) {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
               <div className="absolute bottom-8 left-8 right-8 text-white">
-                <h3 className="text-2xl font-heading font-bold">
+                <p className="text-2xl font-heading font-bold">
                   Paraysco Consulting Inc.
-                </h3>
+                </p>
                 <p className="text-primary-200 mt-1">Since 2012</p>
               </div>
             </div>

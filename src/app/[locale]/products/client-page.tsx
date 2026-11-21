@@ -145,7 +145,7 @@ export default function ProductsClientPage() {
               <p className="text-gray-500 dark:text-gray-400">{t('noProducts')}</p>
             </div>
           ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"><h2 className="sr-only">{locale === 'fr' ? "Catalogue de produits" : "Product catalogue"}</h2>
               {filteredProducts.map((product, index) => (
                 <motion.div
                   key={product.id}

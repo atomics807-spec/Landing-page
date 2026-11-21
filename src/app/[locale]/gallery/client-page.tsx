@@ -9,8 +9,8 @@ import { createClient } from '@/lib/supabase/client';
 interface GalleryItem {
   id: string;
   title: string;
-  description: string;
-  category: string;
+  description: string | null;
+  category: string | null;
   image_url: string;
   sort_order: number;
 }
@@ -23,10 +23,10 @@ const CATEGORY_LABELS: Record<string, string> = {
   Other: 'Other',
 };
 
-export default function GalleryClientPage() {
+export default function GalleryClientPage({ initialItems }: { initialItems: GalleryItem[] }) {
   const t = useTranslations('gallery');
-  const [items, setItems] = useState<GalleryItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [items, setItems] = useState<GalleryItem[]>(initialItems);
+  const [isLoading, setIsLoading] = useState(false);
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
@@ -43,9 +43,12 @@ export default function GalleryClientPage() {
     setIsLoading(false);
   }, []);
 
-  useEffect(() => { fetchImages(); }, [fetchImages]);
+  useEffect(() => {
+    if (initialItems.length === 0) fetchImages();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const categories = ['All', ...Array.from(new Set(items.map((i) => i.category).filter(Boolean)))];
+  const categories = ['All', ...Array.from(new Set(items.map((i) => i.category).filter((c): c is string => Boolean(c))))];
   const visibleItems = activeCategory === 'All' ? items : items.filter((i) => i.category === activeCategory);
 
   const openLightbox = (index: number) => setLightboxIndex(index);

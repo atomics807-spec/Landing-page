@@ -1,95 +1,170 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
-import { setRequestLocale } from 'next-intl/server';
+import { notFound, permanentRedirect } from 'next/navigation';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { createClient } from '@/lib/supabase/server';
-import { absoluteUrl, buildHreflang, getSiteUrl } from '@/lib/seo';
+import { buildMetadata } from '@/lib/seo';
+import {
+  blogPostingNode,
+  breadcrumbNode,
+  graph,
+  webPageNode,
+} from '@/lib/structured-data';
+import { Breadcrumbs, JsonLd, RelatedLinks } from '@/components/seo';
 import BlogPostClientPage from './client-page';
 
 interface BlogPostPageProps {
   params: Promise<{ locale: string; slug: string }>;
 }
 
-const baseUrl = getSiteUrl();
+interface BlogPostRow {
+  id: string;
+  slug: string | null;
+  title: string;
+  excerpt: string | null;
+  content: string | null;
+  cover_image: string | null;
+  image_url: string | null;
+  category: string | null;
+  author_name: string | null;
+  published_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  is_published: boolean;
+}
 
-async function getPost(slug: string) {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Resolve an article by its canonical slug, falling back to the legacy UUID
+ * route so old links keep working. The page then 308s the UUID URL to the slug.
+ */
+async function getPost(segment: string): Promise<BlogPostRow | null> {
   const supabase = await createClient();
-  const { data } = await supabase
+
+  const bySlug = await supabase
     .from('newsletters')
     .select('*')
-    .eq('id', slug)
+    .eq('slug', segment)
     .eq('is_published', true)
-    .single();
-  return Array.isArray(data) ? (data[0] ?? null) : data;
+    .maybeSingle();
+
+  if (bySlug.data) return bySlug.data as BlogPostRow;
+
+  if (!UUID_RE.test(segment)) return null;
+
+  const byId = await supabase
+    .from('newsletters')
+    .select('*')
+    .eq('id', segment)
+    .eq('is_published', true)
+    .maybeSingle();
+
+  return (byId.data as BlogPostRow) ?? null;
+}
+
+async function getRelatedPosts(postId: string, limit = 3) {
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from('newsletters')
+      .select('id, slug, title, excerpt, published_at')
+      .eq('is_published', true)
+      .neq('id', postId)
+      .order('published_at', { ascending: false })
+      .limit(limit);
+    return data ?? [];
+  } catch {
+    return [];
+  }
 }
 
 export async function generateMetadata({ params }: BlogPostPageProps): Promise<Metadata> {
   const { locale, slug } = await params;
 
   const post = await getPost(slug);
- if (!post) return {};
+  if (!post) return {};
 
   const title = post.title;
- const description = post.excerpt || post.content?.slice(0, 160) || '';
-  const postImage = post.cover_image || post.image_url;
+  const description = post.excerpt || post.content?.slice(0, 160) || '';
+  const postImage = post.cover_image || post.image_url || '/og-image.jpg';
+  const path = `/blog/${post.slug || post.id}`;
 
-  return {
+  return buildMetadata({
     title,
     description,
-    openGraph: {
-      title,
-      description,
-      type: 'article',
-      url: absoluteUrl(`/${locale}/blog/${slug}`),
-      images: postImage ? [{ url: postImage }] : undefined,
-      publishedTime: post.published_at || undefined,
-      authors: post.author_name ? [post.author_name] : undefined,
-    },
-    alternates: {
-      canonical: absoluteUrl(`/${locale}/blog/${slug}`),
-      ...buildHreflang(locale, `/blog/${slug}`),
-    },
-  };
+    path,
+    locale,
+    image: postImage,
+    type: 'article',
+    publishedTime: post.published_at || post.created_at || undefined,
+    modifiedTime: post.updated_at || post.published_at || undefined,
+    authors: post.author_name ? [post.author_name] : undefined,
+  });
 }
 
 export default async function BlogPostPage({ params }: BlogPostPageProps) {
-  const { locale, slug } = await params; setRequestLocale(locale);
+  const { locale, slug } = await params;
+  setRequestLocale(locale);
 
   const post = await getPost(slug);
- if (!post) notFound();
+  if (!post) notFound();
 
-  const schemaImage = post.cover_image || post.image_url;
+  // Consolidate legacy UUID URLs onto the slug so only one URL is indexed.
+  if (post.slug && post.slug !== slug) {
+    permanentRedirect(`/${locale}/blog/${post.slug}`);
+  }
 
-  const schema = {
-    '@context': 'https://schema.org',
-    '@type': 'BlogPosting',
-    headline: post.title,
-    description: post.excerpt || post.content?.slice(0, 160) || '',
-    image: schemaImage || undefined,
-    datePublished: post.published_at || post.created_at,
-    dateModified: post.updated_at || post.published_at || post.created_at,
-    author: {
-      '@type': 'Person',
-      name: post.author_name || 'Paraysco Consulting',
-    },
-    publisher: {
-      '@type': 'Organization',
-      '@id': `${baseUrl}/#organization`,
-      name: 'Paraysco Consulting Inc.',
-      logo: {
-        '@type': 'ImageObject',
-        url: `${baseUrl}/logo.png`,
-      },
-    },
-    mainEntityOfPage: absoluteUrl(`/${locale}/blog/${slug}`),
-  };
+  const path = `/blog/${post.slug || post.id}`;
+  const tNav = await getTranslations({ locale, namespace: 'navigation' });
+  const tServices = await getTranslations({ locale, namespace: 'services' });
+  const related = await getRelatedPosts(post.id);
+
+  const crumbs = [
+    { name: tNav('blog'), path: '/blog' },
+    { name: post.title, path },
+  ];
+
+  const schema = graph([
+    webPageNode({
+      locale,
+      path,
+      title: post.title,
+      description: post.excerpt || post.content?.slice(0, 160) || post.title,
+      type: 'ItemPage',
+    }),
+    blogPostingNode({ locale, path, post }),
+    breadcrumbNode(locale, crumbs),
+  ]);
+
+  const relatedLinks = [
+    ...related.map((item) => ({
+      title: item.title,
+      description: item.excerpt || undefined,
+      path: `/blog/${item.slug || item.id}`,
+    })),
+    { title: tServices('title'), path: '/services' },
+    { title: tNav('properties'), description: tNav('propertiesDescription'), path: '/properties' },
+    { title: tNav('contact'), description: tNav('contactDescription'), path: '/contact' },
+  ];
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      <JsonLd data={schema} />
+      <div className="container mx-auto px-4 pt-6">
+        <Breadcrumbs locale={locale} items={crumbs} homeLabel={tNav('home')} />
+      </div>
+      <BlogPostClientPage initialPost={post} />
+      <RelatedLinks
+        locale={locale}
+        heading={locale === 'fr' ? 'À lire ensuite' : 'Read next'}
+        intro={
+          locale === 'fr'
+            ? 'Autres analyses et pages de services en lien avec cet article.'
+            : 'More analysis and service pages related to this article.'
+        }
+        links={relatedLinks}
+        className="py-20 bg-gray-50 dark:bg-gray-800/40"
       />
-      <BlogPostClientPage />
     </>
   );
 }

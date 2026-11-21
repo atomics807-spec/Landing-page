@@ -18,69 +18,7 @@ const iconMap = {
   consultancy: Users,
 };
 
-// AEO: Service schemas for rich answers
-const servicesSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'ItemList',
-  name: 'Paraysco Consulting Services',
-  description: 'Professional consulting services including real estate, engineering, construction, procurement, investment advisory, and business consultancy across Africa.',
-  numberOfItems: 6,
-  itemListElement: [
-    {
-      '@type': 'Service',
-      name: 'Real Estate Advisory',
-      description: 'Comprehensive real estate consulting including property acquisition, valuation, management, and investment advisory services.',
-      provider: { '@type': 'Organization', name: 'Paraysco Consulting' },
-      areaServed: 'Africa',
-      hasOfferCatalog: {
-        '@type': 'OfferCatalog',
-        name: 'Real Estate Services',
-        includes: [
-          { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Property Acquisition' } },
-          { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Property Valuation' } },
-          { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Property Management' } },
-        ],
-      },
-    },
-    {
-      '@type': 'Service',
-      name: 'Engineering Services',
-      description: 'Professional engineering solutions including design, planning, and project engineering for construction and infrastructure projects.',
-      provider: { '@type': 'Organization', name: 'Paraysco Consulting' },
-      areaServed: 'Africa',
-    },
-    {
-      '@type': 'Service',
-      name: 'Construction Management',
-      description: 'End-to-end construction project management from planning through completion with quality assurance and timeline management.',
-      provider: { '@type': 'Organization', name: 'Paraysco Consulting' },
-      areaServed: 'Africa',
-    },
-    {
-      '@type': 'Service',
-      name: 'Procurement Services',
-      description: 'Strategic procurement solutions for materials, equipment, and services with supplier management and quality control.',
-      provider: { '@type': 'Organization', name: 'Paraysco Consulting' },
-      areaServed: 'Africa',
-    },
-    {
-      '@type': 'Service',
-      name: 'Investment Advisory',
-      description: 'Expert investment advisory services helping clients identify opportunities and make informed investment decisions.',
-      provider: { '@type': 'Organization', name: 'Paraysco Consulting' },
-      areaServed: 'Africa',
-    },
-    {
-      '@type': 'Service',
-      name: 'Business Consultancy',
-      description: 'Strategic business consulting for growth optimization, process improvement, and sustainable business development.',
-      provider: { '@type': 'Organization', name: 'Paraysco Consulting' },
-      areaServed: 'Africa',
-    },
-  ],
-};
-
-export default function ServicesClientPage() {
+export default function ServicesClientPage({ summary }: { summary?: string }) {
   const locale = useLocale() as Locale;
   const t = useTranslations('services');
 
@@ -95,12 +33,6 @@ export default function ServicesClientPage() {
 
   return (
     <div className="min-h-screen">
-      {/* AEO: Service Schemas */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(servicesSchema) }}
-      />
-
       {/* Hero Section */}
       <section className="bg-gradient-to-br from-primary-50 via-white to-secondary-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-800 py-20">
         <div className="container mx-auto px-4">
@@ -116,6 +48,14 @@ export default function ServicesClientPage() {
             <p className="text-xl text-gray-600 dark:text-gray-300">
               {t('subtitle')}
             </p>
+            {summary && (
+              <p
+                data-speakable
+                className="mt-6 rounded-xl border border-primary-100 bg-white/80 p-5 text-left text-base leading-relaxed text-gray-700 dark:border-primary-900/40 dark:bg-gray-900/60 dark:text-gray-300"
+              >
+                {summary}
+              </p>
+            )}
           </motion.div>
         </div>
       </section>
@@ -123,7 +63,7 @@ export default function ServicesClientPage() {
       {/* Services Grid */}
       <section className="py-20 bg-white dark:bg-gray-900">
         <div className="container mx-auto px-4">
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8"><h2 className="sr-only">{locale === 'fr' ? "Nos expertises" : "Service practices"}</h2>
             {services.map((service, index) => {
               const Icon = iconMap[service.key as keyof typeof iconMap];
               const features = t.raw(`${service.key}.features`) as string[];
@@ -131,6 +71,8 @@ export default function ServicesClientPage() {
               return (
                 <motion.div
                   key={service.key}
+                  id={`service-${service.key}`}
+                  className="scroll-mt-32"
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5, delay: index * 0.1 }}

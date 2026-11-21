@@ -19,14 +19,16 @@ interface TeamMember {
   is_active: boolean;
 }
 
-export default function TeamClientPage() {
+export default function TeamClientPage({ initialMembers }: { initialMembers: TeamMember[] }) {
   const t = useTranslations('team');
   const locale = useLocale();
-  const [members, setMembers] = useState<TeamMember[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [members, setMembers] = useState<TeamMember[]>(initialMembers);
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    fetchTeamMembers();
+    if (initialMembers.length === 0) fetchTeamMembers();
+    // Server data is authoritative on first render; refetch only when it was empty.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchTeamMembers = async () => {
@@ -82,7 +84,7 @@ export default function TeamClientPage() {
               <p className="text-gray-500">{t('noMembers')}</p>
             </div>
           ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8"><h2 className="sr-only">{locale === 'fr' ? "Membres de l'équipe" : "Latest team members"}</h2>
               {members.map((member, index) => (
                 <motion.div
                   key={member.id}

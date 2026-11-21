@@ -82,9 +82,9 @@ export function CookieConsent({ locale }: CookieConsentProps) {
             </div>
           </div>
           <div className="flex-1">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1">
+            <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-1">
               {t('title')}
-            </h3>
+            </h2>
             <p className="text-sm text-gray-600 dark:text-gray-300">
               We use cookies to improve your experience. By continuing to browse, you agree to our{' '}
               <Link href={`/${locale}/cookies`} className="text-primary-600 hover:underline">

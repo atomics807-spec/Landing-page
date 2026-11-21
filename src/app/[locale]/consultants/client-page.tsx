@@ -79,7 +79,7 @@ export default function ConsultantsClientPage() {
               </p>
             </div>
           ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8"><h2 className="sr-only">{locale === 'fr' ? "Nos consultants" : "Our consultants"}</h2>
               {consultants.map((consultant, index) => (
                 <motion.div
                   key={consultant.id}

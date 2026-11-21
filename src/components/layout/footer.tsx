@@ -104,7 +104,7 @@ export async function Footer({ locale }: FooterProps) {
 
           {/* Quick Links */}
           <div>
-            <h3 className="text-lg font-semibold text-white mb-4">{t('quickLinks')}</h3>
+            <h2 className="text-lg font-semibold text-white mb-4">{t('quickLinks')}</h2>
             <ul className="space-y-3">
               {quickLinks.map((link) => (
                 <li key={link.href}>
@@ -121,7 +121,7 @@ export async function Footer({ locale }: FooterProps) {
 
           {/* Services */}
           <div>
-            <h3 className="text-lg font-semibold text-white mb-4">{t('services')}</h3>
+            <h2 className="text-lg font-semibold text-white mb-4">{t('services')}</h2>
             <ul className="space-y-3">
               {services.map((service) => (
                 <li key={service.href}>
@@ -138,7 +138,7 @@ export async function Footer({ locale }: FooterProps) {
 
           {/* Explore — secondary pages, linked from every page */}
           <div>
-            <h3 className="text-lg font-semibold text-white mb-4">{t('explore')}</h3>
+            <h2 className="text-lg font-semibold text-white mb-4">{t('explore')}</h2>
             <ul className="space-y-3">
               {exploreLinks.map((link) => (
                 <li key={link.href}>
@@ -156,7 +156,7 @@ export async function Footer({ locale }: FooterProps) {
           {/* Subsidiary Companies — real anchors so crawlers can reach the
               landing pages from every page */}
           <div>
-            <h3 className="text-lg font-semibold text-white mb-4">{tNav('subcompanies')}</h3>
+            <h2 className="text-lg font-semibold text-white mb-4">{tNav('subcompanies')}</h2>
             <ul className="space-y-3">
               {subsidiaries.map((company) => (
                 <li key={company.slug}>
@@ -173,7 +173,7 @@ export async function Footer({ locale }: FooterProps) {
 
           {/* Contact Info */}
           <div>
-            <h3 className="text-lg font-semibold text-white mb-4">{t('connect')}</h3>
+            <h2 className="text-lg font-semibold text-white mb-4">{t('connect')}</h2>
             <ul className="space-y-4">
               {/* Address */}
               <li className="flex items-start space-x-3">

@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
-import { setRequestLocale } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 import Link from 'next/link';
 import { Briefcase, MapPin, Clock, Users, Send, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { absoluteUrl, buildHreflang } from '@/lib/seo';
+import { buildMetadata } from '@/lib/seo';
+import { breadcrumbNode, graph, webPageNode } from '@/lib/structured-data';
+import { Breadcrumbs, JsonLd } from '@/components/seo';
 
 interface Career {
   id: string;
@@ -24,20 +25,30 @@ export async function generateMetadata({ params }: CareersPageProps): Promise<Me
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'meta.careers' });
 
-  return {
+  return buildMetadata({
     title: t('title'),
     description: t('description'),
-    alternates: {
-      canonical: absoluteUrl(`/${locale}/careers`),
-      ...buildHreflang(locale, '/careers'),
-    },
-  };
+    path: '/careers',
+    locale,
+  });
 }
 
 export default async function CareersPage({ params }: CareersPageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations('careers');
+  const tMeta = await getTranslations({ locale, namespace: 'meta.careers' });
+  const tNav = await getTranslations({ locale, namespace: 'navigation' });
+  const crumbs = [{ name: tNav('careers'), path: '/careers' }];
+  const schema = graph([
+    webPageNode({
+      locale,
+      path: '/careers',
+      title: tMeta('title'),
+      description: tMeta('description'),
+    }),
+    breadcrumbNode(locale, crumbs),
+  ]);
 
   // Mock data - in production, fetch from Supabase
   const careers: Career[] = [
@@ -101,6 +112,10 @@ export default async function CareersPage({ params }: CareersPageProps) {
 
   return (
     <div className="min-h-screen bg-white dark:bg-gray-900">
+      <JsonLd data={schema} />
+      <div className="container mx-auto px-4 pt-6">
+        <Breadcrumbs locale={locale} items={crumbs} homeLabel={tNav('home')} />
+      </div>
       {/* Hero Section */}
       <section className="bg-gradient-to-br from-primary-600 to-primary-800 text-white py-20">
         <div className="container mx-auto px-4 text-center">

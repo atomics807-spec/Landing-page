@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
-import { setRequestLocale } from 'next-intl/server';
-import { absoluteUrl, buildHreflang } from '@/lib/seo';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { buildMetadata } from '@/lib/seo';
+import { breadcrumbNode, graph, webPageNode } from '@/lib/structured-data';
+import { Breadcrumbs, JsonLd } from '@/components/seo';
 
 interface PrivacyPageProps {
   params: Promise<{ locale: string }>;
@@ -11,24 +12,36 @@ export async function generateMetadata({ params }: PrivacyPageProps): Promise<Me
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'meta.privacy' });
 
-  return {
+  return buildMetadata({
     title: t('title'),
     description: t('description'),
-    alternates: {
-      canonical: absoluteUrl(`/${locale}/privacy`),
-      ...buildHreflang(locale, '/privacy'),
-    },
-  };
+    path: '/privacy',
+    locale,
+  });
 }
 
 export default async function PrivacyPage({ params }: PrivacyPageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations('privacy');
+  const tMeta = await getTranslations({ locale, namespace: 'meta.privacy' });
+  const tNav = await getTranslations({ locale, namespace: 'navigation' });
+  const crumbs = [{ name: t('title'), path: '/privacy' }];
+  const schema = graph([
+    webPageNode({
+      locale,
+      path: '/privacy',
+      title: tMeta('title'),
+      description: tMeta('description'),
+    }),
+    breadcrumbNode(locale, crumbs),
+  ]);
 
   return (
     <div className="min-h-screen bg-white dark:bg-gray-900 py-20">
+      <JsonLd data={schema} />
       <div className="container mx-auto px-4 max-w-4xl">
+        <Breadcrumbs locale={locale} items={crumbs} homeLabel={tNav('home')} className="mb-6" />
         <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-8">{t('title')}</h1>
         
         <div className="prose dark:prose-invert max-w-none space-y-6">

@@ -12,30 +12,33 @@ import { createClient } from '@/lib/supabase/client';
 
 interface BlogPost {
   id: string;
+  slug?: string | null;
   title: string;
-  content: string;
-  excerpt: string;
+  content: string | null;
+  excerpt: string | null;
   cover_image?: string | null;
   image_url?: string | null;
-  author_name: string;
+  author_name: string | null;
   is_published: boolean;
   published_at: string | null;
-  created_at: string;
+  created_at: string | null;
 }
 
-export default function BlogPostClientPage() {
+export default function BlogPostClientPage({ initialPost }: { initialPost?: BlogPost | null }) {
   const params = useParams();
   const locale = useLocale();
-  const [post, setPost] = useState<BlogPost | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [post, setPost] = useState<BlogPost | null>(initialPost ?? null);
+  const [isLoading, setIsLoading] = useState(!initialPost);
   const [showShareMenu, setShowShareMenu] = useState(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (params?.slug) {
+    // The server component already fetched and rendered the article. Only fetch
+    // on the client if the initial payload is missing.
+    if (!initialPost && params?.slug) {
       fetchPost(params.slug as string);
     }
-  }, [params]);
+  }, [params, initialPost]);
 
   const fetchPost = async (id: string) => {
     setIsLoading(true);
@@ -78,7 +81,7 @@ export default function BlogPostClientPage() {
     }
   };
 
-  const calculateReadingTime = (content: string) => {
+  const calculateReadingTime = (content: string | null) => {
     const wordsPerMinute = 200;
     const words = content?.split(/\s+/).length || 0;
     return Math.ceil(words / wordsPerMinute);
@@ -120,7 +123,7 @@ export default function BlogPostClientPage() {
             <h1 className="text-3xl md:text-4xl font-heading font-bold text-gray-900 dark:text-white mb-6">{post.title}</h1>
             <div className="flex items-center space-x-6 text-gray-500 dark:text-gray-400">
               <span className="flex items-center"><User className="h-4 w-4 mr-1" />{post.author_name || 'Paraysco Team'}</span>
-              <span className="flex items-center"><Calendar className="h-4 w-4 mr-1" />{post.published_at ? new Date(post.published_at).toLocaleDateString() : new Date(post.created_at).toLocaleDateString()}</span>
+              <span className="flex items-center"><Calendar className="h-4 w-4 mr-1" />{post.published_at || post.created_at ? new Date(post.published_at || post.created_at!).toLocaleDateString() : ''}</span>
               <span className="flex items-center"><Clock className="h-4 w-4 mr-1" />{calculateReadingTime(post.content)} min read</span>
             </div>
           </motion.div>

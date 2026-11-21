@@ -115,6 +115,9 @@
     "products": "Produits",
     "gallery": "Galerie",
     "propertiesDescription": "Voir nos propriétés disponibles",
+    "sourcingDescription": "Recrutement, staffing et externalisation de main-d'œuvre pour des projets à travers l'Afrique.",
+    "blogDescription": "Analyses et guides pratiques sur l'immobilier, la construction, les achats et l'investissement en Afrique.",
+    "contactDescription": "Parlez à un consultant, demandez une proposition ou posez une question sur votre projet.",
     "productsDescription": "Voir nos produits disponibles"
   },
   "hero": {
@@ -173,6 +176,11 @@
   "services": {
     "title": "Nos Services",
     "subtitle": "Solutions Complètes pour Vos Besoins d'Entreprise",
+        "summary": "Paraysco Consulting est un cabinet de conseil pluridisciplinaire basé à Limbé, au Cameroun, au service de clients à travers l'Afrique. Immobilier, ingénierie, construction, achats, conseil en investissement et conseil aux entreprises sont réunis dans une seule équipe, ce qui permet à un projet d'avancer de l'étude de faisabilité à la réception sans changer de cabinet.",
+    "faqTitle": "Services de conseil : questions fréquentes",
+    "faqSubtitle": "Réponses directes sur le périmètre, la couverture, les honoraires et le démarrage d'une mission.",
+    "relatedTitle": "Services et ressources associés",
+    "relatedIntro": "Découvrez les expertises et les pages les plus souvent demandées avec ces services de conseil.",
     "realEstate": {
       "title": "Immobilier et Gestion de Propriétés",
       "description": "Services d'acquisition de biens, de location, de gestion d'installations et de conseil en investissements immobiliers.",
