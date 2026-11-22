@@ -47,7 +47,8 @@ export default function ProductsClientPage() {
         const { data, error: fetchError } = await supabase
           .from('products')
           .select('*')
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false })
+          .limit(24);
 
         if (fetchError) {
           console.error('Error fetching products:', fetchError);

@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { createClient } from '@/lib/supabase/server';
+import { createPublicClient as createClient } from '@/lib/supabase/public';
 import { buildMetadata, canonicalUrl } from '@/lib/seo';
 import { breadcrumbNode, graph, webPageNode } from '@/lib/structured-data';
 import { Breadcrumbs, JsonLd, RelatedLinks } from '@/components/seo';
 import GalleryClientPage from './client-page';
+
+export const revalidate = 3600;
 
 interface GalleryPageProps {
   params: Promise<{ locale: string }>;
@@ -27,7 +29,8 @@ async function getGalleryItems(): Promise<GalleryRow[]> {
       .select('id, title, description, category, image_url, sort_order')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(24);
     return (data ?? []) as GalleryRow[];
   } catch {
     return [];

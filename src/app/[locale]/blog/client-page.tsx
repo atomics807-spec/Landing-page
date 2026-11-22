@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslations, useLocale } from 'next-intl';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Calendar, Clock, User, ArrowRight, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -53,7 +54,8 @@ export default function BlogClientPage({ initialPosts }: { initialPosts?: BlogPo
         .from('newsletters')
         .select('*')
         .eq('is_published', true)
-        .order('published_at', { ascending: false });
+        .order('published_at', { ascending: false })
+        .limit(24);
       setPosts(data || []);
     } catch (error) {
       console.error('Error fetching posts:', error);
@@ -168,13 +170,13 @@ export default function BlogClientPage({ initialPosts }: { initialPosts?: BlogPo
                     <Card className="h-full overflow-hidden hover:shadow-xl transition-shadow duration-300 cursor-pointer">
                       <div className="aspect-[16/9] bg-gradient-to-br from-primary-100 to-primary-200 dark:from-primary-900 dark:to-primary-800 relative">
                         {post.cover_image || post.image_url ? (
-                          <img
+                          <Image
                             src={post.cover_image || post.image_url || ''}
                             alt={post.title}
-                            className="w-full h-full object-cover"
-                            width={800}
-                            height={600}
-                            loading="lazy"
+                            fill
+                            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                            priority={index === 0}
+                            className="object-cover"
                           />
                         ) : (
                           <div className="absolute inset-0 flex items-center justify-center">

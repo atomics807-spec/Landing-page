@@ -23,7 +23,7 @@ export function Breadcrumbs({ locale, items, homeLabel = 'Home', className }: Br
       <ol
         itemScope
         itemType="https://schema.org/BreadcrumbList"
-        className="flex flex-wrap items-center gap-1 text-sm text-gray-500 dark:text-gray-400"
+        className="flex flex-wrap items-center gap-1 text-sm text-gray-600 dark:text-gray-300"
       >
         {trail.map((crumb, index) => {
           const isLast = index === trail.length - 1;

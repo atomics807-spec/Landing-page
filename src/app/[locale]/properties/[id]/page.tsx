@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { createClient } from '@/lib/supabase/server';
+import { createPublicClient as createClient } from '@/lib/supabase/public';
 import { buildMetadata } from '@/lib/seo';
 import {
   breadcrumbNode,
@@ -12,6 +12,8 @@ import {
 import { Breadcrumbs, JsonLd, RelatedLinks } from '@/components/seo';
 import PropertyDetailClientPage from './client-page';
 import { normalizeProperty, type Property } from '@/lib/properties';
+
+export const revalidate = 3600;
 
 interface PropertyDetailPageProps {
   params: Promise<{ locale: string; id: string }>;

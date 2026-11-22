@@ -38,7 +38,8 @@ export default function GalleryClientPage({ initialItems }: { initialItems: Gall
       .select('*')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(24);
     setItems(data || []);
     setIsLoading(false);
   }, []);

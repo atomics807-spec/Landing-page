@@ -65,7 +65,8 @@ export default function PropertiesClientPage({ initialProperties }: { initialPro
         const { data, error: fetchError } = await supabase
           .from('properties')
           .select('*')
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false })
+          .limit(24);
 
         if (fetchError) {
           console.error('Error fetching properties:', fetchError);

@@ -7,6 +7,12 @@ const intlMiddleware = createMiddleware({
   locales,
   defaultLocale,
   localePrefix: 'always',
+  // Metadata owns hreflang. next-intl's default Link header points x-default at
+  // the naked root, which is a 308, creating a conflicting alternate signal.
+  alternateLinks: false,
+  // Paths already carry the locale. A NEXT_LOCALE Set-Cookie on every response
+  // forces no-store and prevents ISR/CDN caching of public pages.
+  localeCookie: false,
 });
 
 const canonicalHost = new URL(getSiteUrl()).host;
@@ -79,6 +85,24 @@ export default function middleware(request: NextRequest) {
     return NextResponse.redirect(url, 308);
   }
 
+  // Locale-prefixed paths already resolve through the [locale] segment. Pass
+  // the locale header without a rewrite so Next can serve the cached page.
+  if (first && (locales as readonly string[]).includes(first)) {
+    const response = NextResponse.next();
+    response.headers.set('x-next-intl-locale', first);
+
+    const privatePrefixes = ['/profile', '/login', '/register', '/forgot-password', '/reset-password'];
+    const isPrivate = privatePrefixes.some((prefix) => pathname.startsWith(`/${first}${prefix}`));
+    if (request.method === 'GET' && !isPrivate) {
+      response.headers.set(
+        'Cache-Control',
+        'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400'
+      );
+    }
+
+    return response;
+  }
+
   return intlMiddleware(request);
 }
 
@@ -87,6 +111,6 @@ export const config = {
   // admin panel, and PWA files (service worker, manifest, offline page) that
   // must be served from the root scope without locale redirection.
   matcher: [
-    '/((?!_next|_next/static|_next/image|favicon.ico|sitemap\\.xml|robots\\.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|js|css|woff2?|ttf|otf|webmanifest|html)$|api|admin|auth/callback|static|sw\\.js|offline\\.html|manifest\\.webmanifest).*)',
+    '/((?!_next|_next/static|_next/image|favicon.ico|sitemap\\.xml|robots\\.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|js|css|woff2?|ttf|otf|webmanifest|html|xml)$|api|admin|auth/callback|static|sw\\.js|offline\\.html|manifest\\.webmanifest).*)',
   ],
 };

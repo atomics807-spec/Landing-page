@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { createClient } from '@/lib/supabase/server';
+import { createPublicClient as createClient } from '@/lib/supabase/public';
 import { buildMetadata } from '@/lib/seo';
 import { breadcrumbNode, graph, webPageNode } from '@/lib/structured-data';
 import { Breadcrumbs, JsonLd } from '@/components/seo';
 import TeamClientPage from './client-page';
+
+export const revalidate = 3600;
 
 interface TeamPageProps {
   params: Promise<{ locale: string }>;
@@ -28,7 +30,8 @@ async function getTeamMembers(): Promise<TeamMemberRow[]> {
       .from('team_members')
       .select('*')
       .eq('is_active', true)
-      .order('sort_order', { ascending: true });
+      .order('sort_order', { ascending: true })
+      .limit(24);
     return (data ?? []) as TeamMemberRow[];
   } catch {
     return [];

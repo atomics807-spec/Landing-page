@@ -38,7 +38,8 @@ export default function ConsultantsClientPage() {
       .from('consultants')
       .select('*')
       .eq('is_active', true)
-      .order('sort_order', { ascending: true });
+      .order('sort_order', { ascending: true })
+      .limit(24);
     setConsultants(data || []);
     setIsLoading(false);
   };

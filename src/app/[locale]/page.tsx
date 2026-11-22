@@ -2,7 +2,7 @@ import { setRequestLocale, getTranslations } from 'next-intl/server';
 import type { Metadata } from 'next';
 import type { Locale } from '@/i18n';
 import { buildMetadata } from '@/lib/seo';
-import { createClient } from '@/lib/supabase/server';
+import { createPublicClient as createClient } from '@/lib/supabase/public';
 import { homeFaqs } from '@/lib/faqs';
 import { faqNode, graph, webPageNode, type FaqFact } from '@/lib/structured-data';
 import { JsonLd } from '@/components/seo';
@@ -20,6 +20,8 @@ import {
 } from '@/components/home';
 import { FaqAccordion } from '@/components/seo/faq-accordion';
 import { RevealObserver } from '@/components/ui/reveal-observer';
+
+export const revalidate = 3600;
 
 interface HomePageProps {
   params: Promise<{ locale: string }>;

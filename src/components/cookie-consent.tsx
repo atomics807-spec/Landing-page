@@ -87,20 +87,20 @@ export function CookieConsent({ locale }: CookieConsentProps) {
             </h2>
             <p className="text-sm text-gray-600 dark:text-gray-300">
               We use cookies to improve your experience. By continuing to browse, you agree to our{' '}
-              <Link href={`/${locale}/cookies`} className="text-primary-600 hover:underline">
+              <Link href={`/${locale}/cookies`} className="text-primary-700 underline underline-offset-2">
                 Cookie Policy
               </Link>{' '}
               and{' '}
-              <Link href={`/${locale}/terms`} className="text-primary-600 hover:underline">
+              <Link href={`/${locale}/terms`} className="text-primary-700 underline underline-offset-2">
                 Terms of Service
               </Link>.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
-            <Button variant="outline" onClick={handleDecline} className="w-full md:w-auto">
+            <Button variant="outline" onClick={handleDecline} className="w-full md:w-auto text-gray-700 border-gray-300">
               Decline
             </Button>
-            <Button onClick={handleAccept} className="w-full md:w-auto">
+            <Button onClick={handleAccept} className="w-full md:w-auto bg-primary-700 hover:bg-primary-800 text-white">
               Accept All
             </Button>
           </div>

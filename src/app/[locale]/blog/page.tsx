@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { createClient } from '@/lib/supabase/server';
+import { createPublicClient as createClient } from '@/lib/supabase/public';
 import { buildMetadata } from '@/lib/seo';
 import { breadcrumbNode, graph, webPageNode } from '@/lib/structured-data';
 import { canonicalUrl } from '@/lib/seo';
 import { Breadcrumbs, JsonLd } from '@/components/seo';
 import BlogClientPage from './client-page';
+
+export const revalidate = 3600;
 
 interface BlogPageProps {
   params: Promise<{ locale: string }>;
@@ -34,7 +36,8 @@ async function getPosts(): Promise<BlogPostRow[]> {
       .from('newsletters')
       .select('*')
       .eq('is_published', true)
-      .order('published_at', { ascending: false });
+      .order('published_at', { ascending: false })
+      .limit(24);
     return (data ?? []) as BlogPostRow[];
   } catch {
     return [];

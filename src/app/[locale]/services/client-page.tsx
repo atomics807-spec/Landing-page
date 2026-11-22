@@ -162,7 +162,7 @@ export default function ServicesClientPage({ summary }: { summary?: string }) {
                 transition={{ duration: 0.5, delay: index * 0.1 }}
                 className="relative"
               >
-                <div className="text-6xl font-bold text-primary-100 dark:text-primary-900/30 mb-4">
+                <div aria-hidden="true" className="text-6xl font-bold text-primary-100 dark:text-primary-900/30 mb-4">
                   {item.step}
                 </div>
                 <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">

@@ -12,10 +12,11 @@ import { subsidiaries } from '@/lib/subsidiaries';
  * redirect". Every entry below is a 200 response with a self-referencing
  * canonical.
  *
- * Supabase-backed entries are fetched at request time (the DB is not available
- * during `next build`) and the sitemap degrades to the static routes on error.
+ * Supabase-backed entries are revalidated hourly. If the data layer is
+ * unavailable during a build, the index still advertises the static child and
+ * the dynamic children render on demand.
  */
-export const dynamic = 'force-dynamic';
+export const revalidate = 3600;
 
 interface StaticRoute {
   path: string;
@@ -47,60 +48,72 @@ interface DynamicEntry {
   priority: number;
 }
 
-async function fetchDynamicContent() {
-  const blog: DynamicEntry[] = [];
-  const properties: DynamicEntry[] = [];
+const STATIC_SITEMAP_ID = 0;
+const BLOG_ID_OFFSET = 1;
+const PROPERTY_ID_OFFSET = 10_001;
+const DYNAMIC_CHUNK_SIZE = 1000;
 
+function getSupabase() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseAnonKey) return null;
+  return createClient(supabaseUrl, supabaseAnonKey, {
+    auth: { persistSession: false },
+  });
+}
 
-  if (!supabaseUrl || !supabaseAnonKey) {
-    return { blog, properties };
-  }
+async function countDynamicContent(): Promise<{ blog: number; properties: number; ok: boolean }> {
+  const supabase = getSupabase();
+  if (!supabase) return { blog: 0, properties: 0, ok: false };
 
   try {
-    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-      auth: { persistSession: false },
-    });
-
-    // Scope every query to the rows the public pages actually render: published
-    // articles and active listings. `slug` is the canonical URL segment; the
-    // UUID id is only a legacy fallback for rows created before slugs were used.
-    const [postsResult, propertiesResult] = await Promise.all([
+    const [posts, properties] = await Promise.all([
       supabase
         .from('newsletters')
-        .select('id, slug, updated_at')
-        .eq('is_published', true)
-        .order('published_at', { ascending: false }),
+        .select('*', { count: 'exact', head: true })
+        .eq('is_published', true),
       supabase
         .from('properties')
-        .select('id, updated_at')
-        .eq('is_active', true)
-        .order('updated_at', { ascending: false }),
+        .select('*', { count: 'exact', head: true })
+        .eq('is_active', true),
     ]);
 
-    for (const post of postsResult.data ?? []) {
-      const segment = post.slug || post.id;
-      if (segment) {
-        blog.push({ path: `/blog/${segment}`, updatedAt: post.updated_at, priority: 0.6 });
-      }
-    }
+    return {
+      blog: posts.count ?? 0,
+      properties: properties.count ?? 0,
+      ok: !posts.error && !properties.error,
+    };
+  } catch {
+    return { blog: 0, properties: 0, ok: false };
+  }
+}
 
-    for (const property of propertiesResult.data ?? []) {
-      if (property.id) {
-        properties.push({
-          path: `/properties/${property.id}`,
-          updatedAt: property.updated_at,
-          priority: 0.6,
-        });
-      }
-    }
-  } catch (error) {
-    // Never fail the sitemap because of a transient data-layer issue.
-    console.error('Failed to fetch dynamic routes for sitemap:', error);
+/**
+ * Split dynamic URLs into child sitemaps. Google rejects a single sitemap with
+ * more than 50,000 URLs or 50 MB, so each child carries at most 1,000 items
+ * (2,000 locale URLs). `/sitemap.xml` becomes the index Next generates for
+ * these ids.
+ */
+export async function generateSitemaps(): Promise<{ id: number }[]> {
+  const { blog, properties, ok } = await countDynamicContent();
+  const ids: { id: number }[] = [{ id: STATIC_SITEMAP_ID }];
+
+  const blogChunks = Math.ceil(blog / DYNAMIC_CHUNK_SIZE);
+  for (let i = 0; i < blogChunks; i += 1) {
+    ids.push({ id: BLOG_ID_OFFSET + i });
   }
 
-  return { blog, properties };
+  const propertyChunks = Math.ceil(properties / DYNAMIC_CHUNK_SIZE);
+  for (let i = 0; i < propertyChunks; i += 1) {
+    ids.push({ id: PROPERTY_ID_OFFSET + i });
+  }
+
+  // A transient count failure must not remove every dynamic URL from the index.
+  if (!ok && blogChunks === 0 && propertyChunks === 0) {
+    ids.push({ id: BLOG_ID_OFFSET }, { id: PROPERTY_ID_OFFSET });
+  }
+
+  return ids;
 }
 
 /** English <-> French reciprocal hreflang map for a sitemap entry. */
@@ -115,10 +128,7 @@ function localeAlternates(baseUrl: string, path: string): MetadataRoute.Sitemap[
   };
 }
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = getSiteUrl();
-  const { blog, properties } = await fetchDynamicContent();
-
+function staticEntries(baseUrl: string): MetadataRoute.Sitemap {
   const entries: MetadataRoute.Sitemap = [];
 
   // Locale homepages. The naked root is intentionally absent: it is a 308 to
@@ -143,7 +153,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   }
 
-  // Subsidiary company landing pages (one per company, under every locale).
   for (const company of subsidiaries) {
     const path = `/subsidiaries/${company.slug}`;
     for (const locale of locales) {
@@ -156,10 +165,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   }
 
-  // Blog articles and property listings. `lastModified` is the real row
-  // timestamp; it is omitted when the data layer did not return one rather than
-  // fabricating a freshness signal.
-  for (const entry of [...blog, ...properties]) {
+  return entries;
+}
+
+function dynamicEntries(baseUrl: string, items: DynamicEntry[]): MetadataRoute.Sitemap {
+  const entries: MetadataRoute.Sitemap = [];
+
+  for (const entry of items) {
     for (const locale of locales) {
       entries.push({
         url: `${baseUrl}/${locale}${entry.path}`,
@@ -172,4 +184,75 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   return entries;
+}
+
+async function blogChunk(baseUrl: string, index: number): Promise<MetadataRoute.Sitemap> {
+  const supabase = getSupabase();
+  if (!supabase) return [];
+
+  const from = index * DYNAMIC_CHUNK_SIZE;
+  try {
+    const { data } = await supabase
+      .from('newsletters')
+      .select('id, slug, updated_at')
+      .eq('is_published', true)
+      .order('published_at', { ascending: false })
+      .range(from, from + DYNAMIC_CHUNK_SIZE - 1);
+
+    const items = (data ?? [])
+      .map((post): DynamicEntry | null => {
+        const segment = post.slug || post.id;
+        return segment
+          ? { path: `/blog/${segment}`, updatedAt: post.updated_at, priority: 0.6 }
+          : null;
+      })
+      .filter((item): item is DynamicEntry => item !== null);
+
+    return dynamicEntries(baseUrl, items);
+  } catch {
+    return [];
+  }
+}
+
+async function propertyChunk(baseUrl: string, index: number): Promise<MetadataRoute.Sitemap> {
+  const supabase = getSupabase();
+  if (!supabase) return [];
+
+  const from = index * DYNAMIC_CHUNK_SIZE;
+  try {
+    const { data } = await supabase
+      .from('properties')
+      .select('id, updated_at')
+      .eq('is_active', true)
+      .order('updated_at', { ascending: false })
+      .range(from, from + DYNAMIC_CHUNK_SIZE - 1);
+
+    const items = (data ?? [])
+      .filter((property) => property.id)
+      .map((property) => ({
+        path: `/properties/${property.id}`,
+        updatedAt: property.updated_at,
+        priority: 0.6,
+      }));
+
+    return dynamicEntries(baseUrl, items);
+  } catch {
+    return [];
+  }
+}
+
+export default async function sitemap({ id }: { id: number | string }): Promise<MetadataRoute.Sitemap> {
+  const baseUrl = getSiteUrl();
+  // Next passes the child id as the string from `/sitemap/<id>.xml`.
+  const sitemapId = Number(id);
+
+  if (sitemapId === STATIC_SITEMAP_ID) return staticEntries(baseUrl);
+  if (sitemapId >= BLOG_ID_OFFSET && sitemapId < PROPERTY_ID_OFFSET) {
+    return blogChunk(baseUrl, sitemapId - BLOG_ID_OFFSET);
+  }
+  if (sitemapId >= PROPERTY_ID_OFFSET) {
+    return propertyChunk(baseUrl, sitemapId - PROPERTY_ID_OFFSET);
+  }
+
+  return [];
 }

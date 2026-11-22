@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { createClient } from '@/lib/supabase/server';
+import { createPublicClient as createClient } from '@/lib/supabase/public';
 import { buildMetadata } from '@/lib/seo';
 import {
   blogPostingNode,
@@ -11,6 +11,8 @@ import {
 } from '@/lib/structured-data';
 import { Breadcrumbs, JsonLd, RelatedLinks } from '@/components/seo';
 import BlogPostClientPage from './client-page';
+
+export const revalidate = 3600;
 
 interface BlogPostPageProps {
   params: Promise<{ locale: string; slug: string }>;

@@ -38,7 +38,8 @@ export default function TeamClientPage({ initialMembers }: { initialMembers: Tea
       .from('team_members')
       .select('*')
       .eq('is_active', true)
-      .order('sort_order', { ascending: true });
+      .order('sort_order', { ascending: true })
+      .limit(24);
     setMembers(data || []);
     setIsLoading(false);
   };

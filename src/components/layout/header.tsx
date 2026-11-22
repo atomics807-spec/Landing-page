@@ -145,11 +145,12 @@ export function Header({ locale }: HeaderProps) {
             {/* Left Section - Logo & Brand */}
             <Link 
               href={`/${locale}`} 
+              aria-label="Paraysco Consulting home"
               className="flex items-center gap-2 sm:gap-3 flex-shrink-0 min-w-0"
             >
               <Image
                 src="/logo.png"
-                alt="Paraysco Consulting"
+                alt=""
                 width={40}
                 height={40}
                 priority
@@ -246,7 +247,7 @@ export function Header({ locale }: HeaderProps) {
                 <button
                   onClick={() => setIsLangMenuOpen(!isLangMenuOpen)}
                   className="flex items-center gap-1.5 px-1.5 sm:px-2 lg:px-3 py-2 text-sm font-medium text-gray-600 hover:text-primary-600 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 min-h-[44px]"
-                  aria-label="Switch language"
+                  aria-label={`${locale.toUpperCase()} — switch language`}
                 >
                   <Globe className="h-4 w-4" />
                   <span className="uppercase hidden sm:inline">{locale}</span>

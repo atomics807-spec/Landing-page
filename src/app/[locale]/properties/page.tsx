@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { createClient } from '@/lib/supabase/server';
+import { createPublicClient as createClient } from '@/lib/supabase/public';
 import { buildMetadata } from '@/lib/seo';
 import {
   breadcrumbNode,
@@ -10,6 +10,8 @@ import {
 import { Breadcrumbs, JsonLd, RelatedLinks } from '@/components/seo';
 import PropertiesClientPage from './client-page';
 import { normalizeProperty, type Property } from '@/lib/properties';
+
+export const revalidate = 3600;
 
 interface PropertiesPageProps {
   params: Promise<{ locale: string }>;
@@ -22,7 +24,8 @@ async function getProperties(): Promise<Property[]> {
       .from('properties')
       .select('*')
       .eq('is_active', true)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(24);
     return (data ?? []).map((row) => normalizeProperty(row as Partial<Property>));
   } catch {
     return [];

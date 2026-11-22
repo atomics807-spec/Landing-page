@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { createClient } from '@/lib/supabase/server';
+import { createPublicClient as createClient } from '@/lib/supabase/public';
 import { buildMetadata, canonicalUrl } from '@/lib/seo';
 import { breadcrumbNode, graph, ORGANIZATION_ID, webPageNode } from '@/lib/structured-data';
 import { Breadcrumbs, JsonLd, RelatedLinks } from '@/components/seo';
 import ProductsClientPage from './client-page';
+
+export const revalidate = 3600;
 
 interface ProductsPageProps {
   params: Promise<{ locale: string }>;
@@ -29,7 +31,8 @@ async function getProducts(): Promise<ProductRow[]> {
       .from('products')
       .select('id, name, description, price, currency, category, stock, image_url, images')
       .eq('is_active', true)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(24);
     return (data ?? []) as ProductRow[];
   } catch {
     return [];

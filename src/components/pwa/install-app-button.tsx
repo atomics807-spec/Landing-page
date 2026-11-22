@@ -82,7 +82,6 @@ export function InstallAppButton({
       className={className}
       onClick={handleClick}
       disabled={status === 'prompting'}
-      aria-label="Install Paraysco Consulting app"
     >
       {status === 'prompting' ? (
         <>
