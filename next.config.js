@@ -47,7 +47,26 @@ const nextConfig = {
     // Legacy entry points that Google still reports as "Page with redirect".
     // Each one resolves in a single 308 hop to the canonical locale homepage
     // instead of chaining through the middleware.
+    const legacyBlogSlugs = {
+      'real-estate-business-consultancy-services-in-cameroon-pci':
+        'real-estate--business-consultancy-services-in-cameroon---pci',
+      'real-estate-business-consultancy-services-in-cameroon-pod':
+        'real-estate--business-consultancy-services-in-cameroon---pci',
+      'new-property-in-cameroon-while-living-abroad-stay-organized':
+        'own-property-in-cameroon-while-living-abroad-stay-organised',
+      'new-property-in-cameroon-while-living-abroad-stay-organised':
+        'own-property-in-cameroon-while-living-abroad-stay-organised',
+    };
+    const legacyBlogRedirects = Object.entries(legacyBlogSlugs).flatMap(
+      ([oldSlug, newSlug]) => [
+        { source: `/blog/${oldSlug}`, destination: `/en/blog/${newSlug}`, permanent: true },
+        { source: `/en/blog/${oldSlug}`, destination: `/en/blog/${newSlug}`, permanent: true },
+        { source: `/fr/blog/${oldSlug}`, destination: `/en/blog/${newSlug}`, permanent: true },
+      ]
+    );
+
     return [
+      ...legacyBlogRedirects,
       { source: '/index.html', destination: '/en', permanent: true },
       { source: '/home', destination: '/en', permanent: true },
       { source: '/en/index.html', destination: '/en', permanent: true },

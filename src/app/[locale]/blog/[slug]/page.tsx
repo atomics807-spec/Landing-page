@@ -14,6 +14,10 @@ import BlogPostClientPage from './client-page';
 
 export const revalidate = 3600;
 
+// Blog bodies are authored in English only. French detail URLs therefore
+// canonicalise to the English article instead of competing as duplicates.
+const CONTENT_LOCALE = 'en';
+
 interface BlogPostPageProps {
   params: Promise<{ locale: string; slug: string }>;
 }
@@ -96,6 +100,8 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
     description,
     path,
     locale,
+    canonicalLocale: CONTENT_LOCALE,
+    availableLocales: [CONTENT_LOCALE],
     image: postImage,
     type: 'article',
     publishedTime: post.published_at || post.created_at || undefined,
@@ -128,14 +134,14 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
   const schema = graph([
     webPageNode({
-      locale,
+      locale: CONTENT_LOCALE,
       path,
       title: post.title,
       description: post.excerpt || post.content?.slice(0, 160) || post.title,
       type: 'ItemPage',
     }),
-    blogPostingNode({ locale, path, post }),
-    breadcrumbNode(locale, crumbs),
+    blogPostingNode({ locale: CONTENT_LOCALE, path, post }),
+    breadcrumbNode(CONTENT_LOCALE, crumbs),
   ]);
 
   const relatedLinks = [

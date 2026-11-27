@@ -116,16 +116,19 @@ export async function generateSitemaps(): Promise<{ id: number }[]> {
   return ids;
 }
 
-/** English <-> French reciprocal hreflang map for a sitemap entry. */
-function localeAlternates(baseUrl: string, path: string): MetadataRoute.Sitemap[number]['alternates'] {
+/** Hreflang map for a sitemap entry, limited to locales with real content. */
+function localeAlternates(
+  baseUrl: string,
+  path: string,
+  availableLocales: readonly string[] = locales
+): MetadataRoute.Sitemap[number]['alternates'] {
   const suffix = path === '/' ? '' : path;
-  return {
-    languages: {
-      en: `${baseUrl}/en${suffix}`,
-      fr: `${baseUrl}/fr${suffix}`,
-      'x-default': `${baseUrl}/en${suffix}`,
-    },
+  const languages: Record<string, string> = {
+    'x-default': `${baseUrl}/en${suffix}`,
   };
+  if (availableLocales.includes('en')) languages.en = `${baseUrl}/en${suffix}`;
+  if (availableLocales.includes('fr')) languages.fr = `${baseUrl}/fr${suffix}`;
+  return { languages };
 }
 
 function staticEntries(baseUrl: string): MetadataRoute.Sitemap {
@@ -171,16 +174,17 @@ function staticEntries(baseUrl: string): MetadataRoute.Sitemap {
 function dynamicEntries(baseUrl: string, items: DynamicEntry[]): MetadataRoute.Sitemap {
   const entries: MetadataRoute.Sitemap = [];
 
+  // Blog bodies and property descriptions are English-only today. Emitting the
+  // French URLs as separate entries creates duplicate-canonical reports because
+  // those pages render the English content inside a French shell.
   for (const entry of items) {
-    for (const locale of locales) {
-      entries.push({
-        url: `${baseUrl}/${locale}${entry.path}`,
-        lastModified: entry.updatedAt ? new Date(entry.updatedAt) : undefined,
-        priority: entry.priority,
-        changeFrequency: 'monthly',
-        alternates: localeAlternates(baseUrl, entry.path),
-      });
-    }
+    entries.push({
+      url: `${baseUrl}/en${entry.path}`,
+      lastModified: entry.updatedAt ? new Date(entry.updatedAt) : undefined,
+      priority: entry.priority,
+      changeFrequency: 'monthly',
+      alternates: localeAlternates(baseUrl, entry.path, ['en']),
+    });
   }
 
   return entries;

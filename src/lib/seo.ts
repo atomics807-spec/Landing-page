@@ -57,18 +57,18 @@ export function canonicalUrl(locale: string, path = '/'): string {
  * English <-> French reciprocal hreflang map. `x-default` always points at the
  * English variant so Google has a stable fallback for unmatched languages.
  */
-export function buildHreflang(path = '/') {
+export function buildHreflang(path = '/', availableLocales: readonly string[] = SITE_LOCALES) {
   const clean = normalizePath(path);
   const suffix = clean === '/' ? '' : clean;
   const base = getSiteUrl();
-
-  return {
-    languages: {
-      en: `${base}/en${suffix}`,
-      fr: `${base}/fr${suffix}`,
-      'x-default': `${base}/en${suffix}`,
-    },
+  const languages: Record<string, string> = {
+    'x-default': `${base}/en${suffix}`,
   };
+
+  if (availableLocales.includes('en')) languages.en = `${base}/en${suffix}`;
+  if (availableLocales.includes('fr')) languages.fr = `${base}/fr${suffix}`;
+
+  return { languages };
 }
 
 interface BuildMetadataArgs {
@@ -83,6 +83,10 @@ interface BuildMetadataArgs {
   authors?: string[];
   keywords?: string[];
   robots?: Metadata['robots'];
+  /** Locale of the canonical document when this URL is a translation fallback. */
+  canonicalLocale?: string;
+  /** Locales that have real translated content for this path. */
+  availableLocales?: readonly string[];
 }
 
 /**
@@ -102,23 +106,29 @@ export function buildMetadata({
   authors = [SITE_NAME],
   keywords,
   robots,
+  canonicalLocale = locale,
+  availableLocales = SITE_LOCALES,
 }: BuildMetadataArgs): Metadata {
-  const url = canonicalUrl(locale, path);
+  const url = canonicalUrl(canonicalLocale, path);
+  const hasEnglish = availableLocales.includes('en');
+  const hasFrench = availableLocales.includes('fr');
 
   return {
     title,
     description,
     alternates: {
       canonical: url,
-      ...buildHreflang(path),
+      ...buildHreflang(path, availableLocales),
     },
     robots,
     openGraph: {
       type: type === 'article' ? 'article' : 'website',
       url,
       siteName: SITE_NAME,
-      locale: locale === 'fr' ? 'fr_FR' : 'en_US',
-      alternateLocale: locale === 'fr' ? ['en_US'] : ['fr_FR'],
+      locale: canonicalLocale === 'fr' ? 'fr_FR' : 'en_US',
+      ...(hasEnglish && hasFrench
+        ? { alternateLocale: canonicalLocale === 'fr' ? ['en_US'] : ['fr_FR'] }
+        : {}),
       title,
       description,
       images: [{ url: image, width: 1200, height: 630, alt: title }],

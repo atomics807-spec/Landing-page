@@ -15,6 +15,10 @@ import { normalizeProperty, type Property } from '@/lib/properties';
 
 export const revalidate = 3600;
 
+// Property descriptions are authored in English only. French detail URLs
+// canonicalise to the English listing instead of competing as duplicates.
+const CONTENT_LOCALE = 'en';
+
 interface PropertyDetailPageProps {
   params: Promise<{ locale: string; id: string }>;
 }
@@ -64,6 +68,8 @@ export async function generateMetadata({ params }: PropertyDetailPageProps): Pro
     description,
     path: `/properties/${id}`,
     locale,
+    canonicalLocale: CONTENT_LOCALE,
+    availableLocales: [CONTENT_LOCALE],
     image: property.images?.[0] || '/og-image.jpg',
   });
 }
@@ -87,14 +93,14 @@ export default async function PropertyDetailPage({ params }: PropertyDetailPageP
 
   const schema = graph([
     webPageNode({
-      locale,
+      locale: CONTENT_LOCALE,
       path,
       title: property.title,
       description: property.description?.slice(0, 160) || property.title,
       type: 'ItemPage',
     }),
-    realEstateListingNode({ locale, path, property }),
-    breadcrumbNode(locale, crumbs),
+    realEstateListingNode({ locale: CONTENT_LOCALE, path, property }),
+    breadcrumbNode(CONTENT_LOCALE, crumbs),
   ]);
 
   const relatedLinks = [

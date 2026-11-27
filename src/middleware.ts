@@ -41,6 +41,8 @@ export default function middleware(request: NextRequest) {
     url.host = canonicalHost;
     url.protocol = 'https:';
     url.port = '';
+    // Collapse apex root straight to the canonical homepage in one hop.
+    if (url.pathname === '/') url.pathname = `/${defaultLocale}`;
     return NextResponse.redirect(url, 308);
   }
 
