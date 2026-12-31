@@ -89,9 +89,16 @@ export default function middleware(request: NextRequest) {
 
   // Locale-prefixed paths already resolve through the [locale] segment. Pass
   // the locale header without a rewrite so Next can serve the cached page.
+  //
+  // The header MUST be set on the request (the documented next-intl contract),
+  // not on the response. Response headers only reach the browser; they are not
+  // visible to `headers()` inside the render. Without the request header every
+  // `getTranslations`/`getMessages` call falls through to next-intl's
+  // `notFound()`, which 404s the whole locale tree.
   if (first && (locales as readonly string[]).includes(first)) {
-    const response = NextResponse.next();
-    response.headers.set('x-next-intl-locale', first);
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set('x-next-intl-locale', first);
+    const response = NextResponse.next({ request: { headers: requestHeaders } });
 
     const privatePrefixes = ['/profile', '/login', '/register', '/forgot-password', '/reset-password'];
     const isPrivate = privatePrefixes.some((prefix) => pathname.startsWith(`/${first}${prefix}`));

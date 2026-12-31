@@ -279,3 +279,63 @@ document: `/` 308s to `/en`, and every public page is locale-prefixed.
 Verify with `npx tsc --noEmit`, `npm run build`, then `npm start` and check
 canonicals, sitemap URLs (all 200), redirect status codes (308), and JSON-LD
 blocks.
+
+## OUTAGE: every locale route 404'd in production (2026-12)
+
+Symptom: `https://parayscoconsulting.com` and `www` 308'd to `/en` as usual,
+then `/en`, `/fr` and every `/[locale]/*` page returned **404** with an empty
+`<html id="__next_error__">` body. `/admin`, `/sitemap.xml`, `/robots.txt` and
+static files were fine. Regression introduced by `321f78f` (the commit that
+added the chunked sitemap and the middleware short-circuit).
+
+Cause: `src/middleware.ts` handled locale-prefixed paths itself instead of
+calling `intlMiddleware`, and published the locale as a **response** header:
+
+```ts
+const response = NextResponse.next();
+response.headers.set('x-next-intl-locale', first);   // WRONG
+```
+
+next-intl resolves the request locale from the **request** header
+`x-next-intl-locale` (`dist/server/react-server/RequestLocale.js`) or from
+`setRequestLocale()`. The response header is only visible to the browser, so on
+Vercel every `getTranslations` / `getMessages` call fell through to
+`notFound()` in `src/i18n.ts` and 404'd the whole locale tree (the 9
+`NEXT_HTTP_ERROR_FALLBACK;404` digests in the HTML are those throws).
+
+It "worked" locally only by accident: the Next.js Node server merges
+middleware **response** headers into the request headers, so `headers()` saw the
+locale. Vercel's Edge runtime does not, so the bug was invisible in `next dev`
+and `next start`. `setRequestLocale()` in `[locale]/layout.tsx` is not enough —
+it is a per-render React `cache()` value, and metadata generation runs in a
+separate pass that never sees it.
+
+Fix (three parts, keep all of them):
+1. Middleware sets the locale on the **request**: build a copy of
+   `request.headers`, `set('x-next-intl-locale', locale)`, then
+   `NextResponse.next({ request: { headers } })`. This is next-intl's own
+   contract and works on both runtimes.
+2. `src/i18n.ts` falls back to `defaultLocale` when `requestLocale` is missing
+   instead of `notFound()`, so a missing header degrades to English rather than
+   404ing the site. An unsupported locale still 404s.
+3. `[locale]/layout.tsx` passes `locale` to `NextIntlClientProvider` so client
+   components do not need to resolve it.
+
+Do NOT put `Cache-Control` in those request headers — only the locale.
+
+Reproduce/verify the regression without deploying: comment out
+`requestHeaders.set('x-next-intl-locale', ...)` and load `/en`. Before the fix
+that returns 404 + `__next_error__`; after it, the page still renders (English)
+thanks to the `defaultLocale` fallback. `next dev` alone will NOT show the
+original bug, because of the Node-server header merge.
+
+Two related traps found while auditing:
+- `src/app/sitemap.ts` uses `generateSitemaps()` but Next still needs
+  `src/app/sitemap.xml/route.ts` to serve the `/sitemap.xml` index. Deleting
+  the route handler makes `/sitemap.xml` 404 (the request falls through to
+  `[locale]` with `locale="sitemap.xml"`). Next prints a dev-only
+  "Duplicate page detected" warning for the pair; the route handler wins and
+  that is the intended setup.
+- `/de/about` (unknown 2-letter locale) 307s to `/en/de/about` → 404, because
+  next-intl prepends the default locale instead of replacing the bad one.
+  Pre-existing; only affects made-up locale prefixes.

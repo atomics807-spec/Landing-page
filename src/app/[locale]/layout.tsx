@@ -34,7 +34,7 @@ export default async function LocaleLayout({
 
   return (
     <div className={cn('min-h-screen flex flex-col')}>
-      <NextIntlClientProvider messages={messages}>
+      <NextIntlClientProvider locale={locale} messages={messages}>
         <JsonLd data={siteGraph} />
         <a
           href="#main-content"

@@ -6,11 +6,14 @@ export type Locale = (typeof locales)[number];
 export const defaultLocale: Locale = 'en';
  
 export default getRequestConfig(async ({ requestLocale }) => {
-  // Get the locale from the request
-  const locale = await requestLocale;
-  
+  // A missing locale means the request carried no locale at all (the middleware
+  // did not run, or a render pass with no layout context). Falling back to the
+  // default locale keeps the page rendering instead of turning a missing
+  // request header into a site-wide 404.
+  const locale = (await requestLocale) ?? defaultLocale;
+
   // Validate that the incoming `locale` parameter is valid
-  if (!locale || !locales.includes(locale as Locale)) notFound();
+  if (!locales.includes(locale as Locale)) notFound();
  
   return {
     locale,
